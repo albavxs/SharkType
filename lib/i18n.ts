@@ -449,6 +449,20 @@ const dict: Record<string, Record<Locale, string>> = {
     en: 'Start in Discord to introduce yourself, then explore the Few Soldiers repositories. The goal is to make it easier for people to contribute with code, review, content, or feedback.',
   },
   communityBackHome: { pt: 'Voltar para prática', en: 'Back to practice' },
+
+  // ── Streak protection (Plus) ────────────────────────────────────────────
+  streakFreezeRemaining: {
+    pt: '{remaining} de {limit} congelamentos neste mês',
+    en: '{remaining} of {limit} streak freezes this month',
+  },
+  streakFreezeHint: {
+    pt: 'Se você ficar um dia sem treinar, um congelamento é usado e a sequência não quebra.',
+    en: 'If you skip a day, a freeze is used and your streak stays alive.',
+  },
+  streakFreezeUpsell: {
+    pt: 'Proteja sua sequência com o Plus',
+    en: 'Protect your streak with Plus',
+  },
 }
 
 export function t(key: string, locale: Locale = 'en'): string {
