@@ -1,5 +1,6 @@
 import { getRankFromScore, type RankState } from './ranks'
 import { STREAK_EXPIRY_WINDOW_MS, deriveStreakWithFreezes } from './streak-freeze'
+import { isCustomSnippetId } from './custom-snippets'
 import { Difficulty } from './types'
 
 export interface LanguageProgress {
@@ -387,10 +388,13 @@ export function applySessionToProgress(
     bestAccuracy: 0,
     totalSessions: 0,
   }
-  const isFirstTime = !langProgress.completedSnippetIds.includes(input.snippetId)
+  // Codigo proprio: o texto e escolhido pelo usuario, entao conta para XP e
+  // sequencia, mas nunca para ranking, recordes ou progresso do catalogo.
+  const isCustom = isCustomSnippetId(input.snippetId)
+  const isFirstTime = !isCustom && !langProgress.completedSnippetIds.includes(input.snippetId)
   const firstTimeBonus = isFirstTime ? 5 : 0
   const xpEarned = calculateXpEarned(input) + firstTimeBonus
-  const rankedEligible = isRankedSession(
+  const rankedEligible = !isCustom && isRankedSession(
     input.languageId,
     input.lenient ?? false,
     input.rankedMode ?? true
@@ -401,8 +405,10 @@ export function applySessionToProgress(
   if (isFirstTime) {
     langProgress.completedSnippetIds.push(input.snippetId)
   }
-  langProgress.bestWPM = Math.max(langProgress.bestWPM, input.wpm)
-  langProgress.bestAccuracy = Math.max(langProgress.bestAccuracy, input.accuracy)
+  if (!isCustom) {
+    langProgress.bestWPM = Math.max(langProgress.bestWPM, input.wpm)
+    langProgress.bestAccuracy = Math.max(langProgress.bestAccuracy, input.accuracy)
+  }
   langProgress.totalSessions++
   progress.languages[input.languageId] = langProgress
 
@@ -483,6 +489,10 @@ export function hasMeaningfulProgress(progress: UserProgress): boolean {
 
 export function isRankedEligibleLanguage(languageId: string): boolean {
   return !languageId.startsWith('text-')
+}
+
+export function isRankedEligibleSnippet(languageId: string, snippetId: string): boolean {
+  return isRankedEligibleLanguage(languageId) && !isCustomSnippetId(snippetId)
 }
 
 export function isRankedSession(

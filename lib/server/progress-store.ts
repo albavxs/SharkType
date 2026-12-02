@@ -10,7 +10,7 @@ import {
   deriveStreakFromActivityTimestamps,
   deriveProgressSummary,
   getLevel,
-  isRankedEligibleLanguage,
+  isRankedEligibleSnippet,
   reconcileStreakOnLogin,
   type SessionInput,
   type SessionOutput,
@@ -23,6 +23,7 @@ import type { ImportedProgressSnapshot, ImportedSessionRecord } from '@/lib/serv
 import { ensureProfileForUser, getOwnProfile } from './auth-profile'
 import { collectProgressUnlocks, reconcileHistoricalUnlocks } from './achievements'
 import { recordFeedEvent } from './feed-store'
+import { isCustomSnippetId } from '@/lib/custom-snippets'
 import { getSafeErrorDetails, logStructuredError } from './safe-logging'
 import { applyStreakFreezesIfEligible, deleteStreakFreezes, listStreakFreezeTimestamps } from './streak-freeze-store'
 
@@ -162,7 +163,7 @@ function buildImportedSessionRows(userId: string, history: SessionRecord[]) {
       duration: record.duration,
       difficulty,
       xp_earned: record.xpEarned,
-      ranked_eligible: record.rankedEligible ?? isRankedEligibleLanguage(record.languageId),
+      ranked_eligible: isRankedEligibleSnippet(record.languageId, record.snippetId) && (record.rankedEligible ?? true),
       ranked_points: record.rankedPoints ?? calculateRankedPoints({
         languageId: record.languageId,
         wpm: record.wpm,
@@ -195,7 +196,8 @@ function buildProgressFromImportedSnapshot(snapshot: ImportedProgressSnapshot): 
       bestAccuracy: 0,
       totalSessions: 0,
     }
-    const isFirstTime = !languageProgress.completedSnippetIds.includes(record.snippetId)
+    const isCustom = isCustomSnippetId(record.snippetId)
+    const isFirstTime = !isCustom && !languageProgress.completedSnippetIds.includes(record.snippetId)
     const xpEarned = calculateXpEarned({
       languageId: record.languageId,
       snippetId: record.snippetId,
@@ -206,7 +208,7 @@ function buildProgressFromImportedSnapshot(snapshot: ImportedProgressSnapshot): 
       duration: record.duration,
       difficulty: record.difficulty,
     }) + (isFirstTime ? 5 : 0)
-    const rankedEligible = isRankedEligibleLanguage(record.languageId)
+    const rankedEligible = isRankedEligibleSnippet(record.languageId, record.snippetId)
     const rankedPoints = rankedEligible
       ? calculateRankedPoints({
           languageId: record.languageId,
@@ -222,8 +224,10 @@ function buildProgressFromImportedSnapshot(snapshot: ImportedProgressSnapshot): 
       languageProgress.completedSnippetIds.push(record.snippetId)
     }
 
-    languageProgress.bestWPM = Math.max(languageProgress.bestWPM, record.wpm)
-    languageProgress.bestAccuracy = Math.max(languageProgress.bestAccuracy, record.accuracy)
+    if (!isCustom) {
+      languageProgress.bestWPM = Math.max(languageProgress.bestWPM, record.wpm)
+      languageProgress.bestAccuracy = Math.max(languageProgress.bestAccuracy, record.accuracy)
+    }
     languageProgress.totalSessions += 1
     progress.languages[record.languageId] = languageProgress
 
@@ -275,12 +279,13 @@ function buildProgressFromSessionRows(
       totalSessions: 0,
     }
 
-    if (!current.completedSnippetIds.includes(row.snippet_id)) {
-      current.completedSnippetIds.push(row.snippet_id)
+    if (!isCustomSnippetId(row.snippet_id)) {
+      if (!current.completedSnippetIds.includes(row.snippet_id)) {
+        current.completedSnippetIds.push(row.snippet_id)
+      }
+      current.bestWPM = Math.max(current.bestWPM, row.wpm)
+      current.bestAccuracy = Math.max(current.bestAccuracy, row.accuracy)
     }
-
-    current.bestWPM = Math.max(current.bestWPM, row.wpm)
-    current.bestAccuracy = Math.max(current.bestAccuracy, row.accuracy)
     current.totalSessions += 1
 
     progress.languages[row.language_id] = current
@@ -726,13 +731,16 @@ export async function saveRemoteSession(
     const newlyUnlocked = await collectProgressUnlocks(supabase, userId, current, progress)
     output.newlyUnlocked = newlyUnlocked
 
-    // Registra eventos no feed (best-effort)
-    await recordFeedEvent(supabase, userId, 'session', {
-      languageId: input.languageId,
-      wpm: input.wpm,
-      accuracy: input.accuracy,
-      xpEarned: output.xpEarned,
-    })
+    // Registra eventos no feed (best-effort). Sessoes com codigo proprio nao
+    // vao para o feed: o texto e privado e o WPM nao e comparavel.
+    if (!isCustomSnippetId(input.snippetId)) {
+      await recordFeedEvent(supabase, userId, 'session', {
+        languageId: input.languageId,
+        wpm: input.wpm,
+        accuracy: input.accuracy,
+        xpEarned: output.xpEarned,
+      })
+    }
     if (output.leveledUp) {
       await recordFeedEvent(supabase, userId, 'level_up', { level: output.newLevel })
     }
