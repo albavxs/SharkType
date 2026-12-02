@@ -38,7 +38,7 @@ function buildChildEnv() {
 loadLocalPremiumToken()
 
 const token = process.env.GITHUB_PACKAGES_TOKEN?.trim()
-const packageName = '@albavxs/sharktype-premium@0.2.1'
+const packageName = '@albavxs/sharktype-premium@0.3.0'
 const requirePrivateRuntime = process.env.SHARKTYPE_REQUIRE_PREMIUM_PACKAGE === 'true'
   || Boolean(process.env.VERCEL)
 

@@ -7,6 +7,7 @@ import { sharedRateLimit } from '@/lib/server/rate-limit'
 import {
   createAsaasPixAutomaticAuthorization,
   getPlusPlan,
+  isPixAutomaticEnabled,
   isPlusPlanKey,
   upsertAsaasCustomer,
   type PlusPlanKey,
@@ -27,6 +28,10 @@ async function readInput(request: Request): Promise<{ plan: PlusPlanKey; cpfCnpj
 }
 
 export async function POST(request: Request) {
+  if (!isPixAutomaticEnabled()) {
+    return NextResponse.json({ error: 'O Pix Automático ainda não está disponível.' }, { status: 404 })
+  }
+
   const supabase = await createClient()
   const {
     data: { user },

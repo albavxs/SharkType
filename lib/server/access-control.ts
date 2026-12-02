@@ -28,6 +28,25 @@ export const anonymousAccess: UserAccess = {
   isSuperAdmin: false,
 }
 
+// `active` and `manual_grant` count while not expired (no end date means open-ended, as
+// for manual grants). `past_due` (charge being retried) and `cancelled` (stopped renewing)
+// keep only the period already paid, so they always need a future end date.
+const PLUS_GRANTING_STATUSES = ['active', 'manual_grant', 'past_due', 'cancelled'] as const
+
+function entitlementGrantsPlus(
+  row: { status: string; expires_at: string | null },
+  nowMs: number,
+): boolean {
+  const expiresMs = row.expires_at ? new Date(row.expires_at).getTime() : null
+  if (row.status === 'active' || row.status === 'manual_grant') {
+    return expiresMs === null || expiresMs > nowMs
+  }
+  if (row.status === 'past_due' || row.status === 'cancelled') {
+    return expiresMs !== null && expiresMs > nowMs
+  }
+  return false
+}
+
 export async function getUserAccess(_supabase: DBClient, user: User | null): Promise<UserAccess> {
   if (!user) return anonymousAccess
 
@@ -55,15 +74,12 @@ export async function getUserAccess(_supabase: DBClient, user: User | null): Pro
 
   if (profile) sources.push('profile')
 
-  const { data: entitlement, error: entitlementError } = await db
+  const { data: entitlements, error: entitlementError } = await db
     .from('user_entitlements')
     .select('status, source, expires_at')
     .eq('user_id', user.id)
     .eq('plan_id', 'plus')
-    .in('status', ['active', 'manual_grant'])
-    .order('updated_at', { ascending: false })
-    .limit(1)
-    .maybeSingle()
+    .in('status', [...PLUS_GRANTING_STATUSES])
 
   if (entitlementError) {
     if (entitlementError.code === '42P01' || entitlementError.code === 'PGRST205') {
@@ -73,11 +89,9 @@ export async function getUserAccess(_supabase: DBClient, user: User | null): Pro
     }
   }
 
-  const entitlementNotExpired = entitlement
-    ? !entitlement.expires_at || new Date(entitlement.expires_at).getTime() > Date.now()
-    : false
+  const entitlement = (entitlements ?? []).find((row) => entitlementGrantsPlus(row, Date.now()))
 
-  if (entitlement && entitlementNotExpired) {
+  if (entitlement) {
     const source: AccessSource = entitlement.source === 'manual_grant' ? 'manual_grant' : 'subscription'
     return {
       plan: 'plus',

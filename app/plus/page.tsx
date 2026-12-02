@@ -24,6 +24,7 @@ type OfferPlan = {
 type OfferPayload = {
   plans: OfferPlan[]
   checkoutEnabled: boolean
+  pixAutomaticEnabled?: boolean
 }
 
 const planOrder: PlanKey[] = ['monthly', 'quarterly', 'semiannual', 'annual']
@@ -53,7 +54,7 @@ export default function PlusPage() {
         if (active) setOffer(payload)
       })
       .catch(() => {
-        if (active) setOffer({ plans: [], checkoutEnabled: false })
+        if (active) setOffer({ plans: [], checkoutEnabled: false, pixAutomaticEnabled: false })
       })
 
     return () => {
@@ -232,7 +233,7 @@ export default function PlusPage() {
             })}
           </div>
 
-          <div className="mt-6 grid gap-3 sm:grid-cols-2">
+          <div className={`mt-6 grid gap-3 ${offer?.pixAutomaticEnabled ? 'sm:grid-cols-2' : ''}`}>
             <button
               type="button"
               onClick={() => void openCommercialCheckout(selectedPlan)}
@@ -249,27 +250,31 @@ export default function PlusPage() {
                     : locale === 'pt' ? `Assinar com cartão · ${planLabel(selectedPlan)}` : `Subscribe with card · ${planLabel(selectedPlan)}`}
             </button>
 
-            <button
-              type="button"
-              onClick={() => {
-                if (!user) router.push('/login')
-                else router.push(`/plus/pix-automatic?plan=${selectedPlan}`)
-              }}
-              disabled={!currentPlan?.configured}
-              className="w-full rounded-xl border px-5 py-3.5 text-sm font-semibold transition-all enabled:cursor-pointer enabled:hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-45"
-              style={{ borderColor: 'color-mix(in srgb, var(--main) 40%, transparent)', color: 'var(--main)', backgroundColor: 'color-mix(in srgb, var(--main) 8%, transparent)' }}
-            >
-              {currentPlan?.configured
-                ? locale === 'pt' ? `Pix Automático · ${planLabel(selectedPlan)}` : `Automatic Pix · ${planLabel(selectedPlan)}`
-                : locale === 'pt' ? 'Preço em definição' : 'Price coming soon'}
-            </button>
+            {offer?.pixAutomaticEnabled ? (
+              <button
+                type="button"
+                onClick={() => {
+                  if (!user) router.push('/login')
+                  else router.push(`/plus/pix-automatic?plan=${selectedPlan}`)
+                }}
+                disabled={!currentPlan?.configured}
+                className="w-full rounded-xl border px-5 py-3.5 text-sm font-semibold transition-all enabled:cursor-pointer enabled:hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-45"
+                style={{ borderColor: 'color-mix(in srgb, var(--main) 40%, transparent)', color: 'var(--main)', backgroundColor: 'color-mix(in srgb, var(--main) 8%, transparent)' }}
+              >
+                {currentPlan?.configured
+                  ? locale === 'pt' ? `Pix Automático · ${planLabel(selectedPlan)}` : `Automatic Pix · ${planLabel(selectedPlan)}`
+                  : locale === 'pt' ? 'Preço em definição' : 'Price coming soon'}
+              </button>
+            ) : null}
           </div>
 
-          <p className="mt-3 text-xs leading-5" style={{ color: 'var(--sub)' }}>
-            {locale === 'pt'
-              ? 'No Pix Automático, você autoriza uma vez e o Asaas realiza as próximas cobranças recorrentes automaticamente.'
-              : 'With Automatic Pix, you authorize once and Asaas handles future recurring charges automatically.'}
-          </p>
+          {offer?.pixAutomaticEnabled ? (
+            <p className="mt-3 text-xs leading-5" style={{ color: 'var(--sub)' }}>
+              {locale === 'pt'
+                ? 'No Pix Automático, você autoriza uma vez e o Asaas realiza as próximas cobranças recorrentes automaticamente.'
+                : 'With Automatic Pix, you authorize once and Asaas handles future recurring charges automatically.'}
+            </p>
+          ) : null}
 
           {error ? <p className="mt-4 text-sm" style={{ color: 'var(--error)' }}>{error}</p> : null}
         </section>
