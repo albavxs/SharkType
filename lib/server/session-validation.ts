@@ -3,6 +3,7 @@ import 'server-only'
 import { getAllLanguageMetas } from '@/data/metadata'
 import { MAX_HISTORY, createDefaultStreak, normalizeStreak, type SessionInput, type StreakState } from '@/lib/gamification'
 import { getBaseSnippetsForLanguage } from '@/lib/server/base-practice'
+import { isValidCustomSnippetId } from '@/lib/custom-snippets'
 import type { Difficulty } from '@/lib/types'
 
 const VALID_LANGUAGE_IDS = new Set(getAllLanguageMetas().map((language) => language.id))
@@ -111,6 +112,18 @@ export function isValidLiveSessionInput(input: SessionInput): boolean {
   if (snippet.difficulty !== input.difficulty) return false
 
   return true
+}
+
+/**
+ * Sessao com codigo do proprio usuario. O texto nao e conhecido pelo servidor,
+ * entao a sessao so e aceita como facil e sem ranking (forcado na rota).
+ */
+export function isValidCustomSessionInput(input: SessionInput): boolean {
+  return (
+    isValidCustomSnippetId(input.snippetId) &&
+    input.difficulty === 'easy' &&
+    isValidSessionInput(input)
+  )
 }
 
 export function sanitizeImportedSessionRecord(value: unknown): ImportedSessionRecord | null {
