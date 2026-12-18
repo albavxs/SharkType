@@ -4,6 +4,7 @@ import dynamic from 'next/dynamic'
 import Link from 'next/link'
 import { languages } from '@/data'
 import { ArrowLeftIcon, FlameIcon } from '@/components/icons'
+import StreakFreezeStatus from '@/components/gamification/StreakFreezeStatus'
 import { useIsMobile } from '@/hooks/useMediaQuery'
 import { useLocale } from '@/hooks/useLocale'
 import { useProgress } from '@/hooks/useProgress'
@@ -81,6 +82,7 @@ export default function StatsPage() {
               {progress.streak.current}d {locale === 'pt' ? 'de sequência' : 'streak'}
             </div>
           )}
+          <StreakFreezeStatus locale={locale} />
         </section>
 
         <div className="grid min-w-0 items-start gap-6 xl:grid-cols-[minmax(0,1.45fr)_minmax(19rem,1fr)]">

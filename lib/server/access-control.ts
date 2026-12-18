@@ -28,7 +28,7 @@ export const anonymousAccess: UserAccess = {
   isSuperAdmin: false,
 }
 
-export async function getUserAccess(_supabase: DBClient, user: User | null): Promise<UserAccess> {
+export async function getUserAccess(_supabase: DBClient, user: Pick<User, 'id'> | null): Promise<UserAccess> {
   if (!user) return anonymousAccess
 
   const db = createAdminClient()
