@@ -102,6 +102,12 @@ export const upsertAsaasCustomer = billing.upsertAsaasCustomer
 export const createAsaasPixAutomaticAuthorization = billing.createAsaasPixAutomaticAuthorization
 export const getWebhookToken = billing.getWebhookToken
 
+// Asaas only offers Pix Automático to PJ accounts whose CNPJ is at least 6 months old,
+// so the flow stays off unless the account is eligible and this is set to "true".
+export function isPixAutomaticEnabled(): boolean {
+  return process.env.PLUS_PIX_AUTOMATIC_ENABLED?.trim().toLowerCase() === 'true'
+}
+
 export function getPlusPrice(): number {
   return getPlusPlan('monthly').amount
 }
