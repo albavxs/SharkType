@@ -1,4 +1,6 @@
 import { getRankFromScore, type RankState } from './ranks'
+import { STREAK_EXPIRY_WINDOW_MS, deriveStreakWithFreezes } from './streak-freeze'
+import { isCustomSnippetId } from './custom-snippets'
 import { Difficulty } from './types'
 
 export interface LanguageProgress {
@@ -49,8 +51,7 @@ export interface UserProgress {
 
 export const STORAGE_KEY = 'syntaxlang-progress'
 export const MAX_HISTORY = 1000 // Aumentado significativamente
-const DAY_IN_MS = 24 * 60 * 60 * 1000
-const EXPIRY_WINDOW_MS = 48 * 60 * 60 * 1000
+const EXPIRY_WINDOW_MS = STREAK_EXPIRY_WINDOW_MS
 
 // Level thresholds: floor(25 * n^1.6)
 export function getThresholdForLevel(n: number): number {
@@ -218,55 +219,11 @@ function expireStreakIfNeeded(streakInput: StreakState, nowIso: string): StreakS
   }
 }
 
-export function deriveStreakFromActivityTimestamps(timestamps: string[]): StreakState {
-  const sorted = timestamps
-    .map((timestamp) => ({ timestamp, ms: parseTimestamp(timestamp) }))
-    .filter((entry): entry is { timestamp: string; ms: number } => entry.ms !== null)
-    .sort((a, b) => a.ms - b.ms)
-
-  if (sorted.length === 0) {
-    return createDefaultStreak()
-  }
-
-  const chain: string[] = []
-
-  for (const entry of sorted) {
-    if (chain.length === 0) {
-      chain.push(entry.timestamp)
-      continue
-    }
-
-    const previousMs = parseTimestamp(chain[chain.length - 1])
-    if (previousMs === null) {
-      chain[chain.length - 1] = entry.timestamp
-      continue
-    }
-
-    const delta = entry.ms - previousMs
-
-    if (delta < DAY_IN_MS) {
-      chain[chain.length - 1] = entry.timestamp
-      continue
-    }
-
-    if (delta >= EXPIRY_WINDOW_MS) {
-      chain.length = 0
-      chain.push(entry.timestamp)
-      continue
-    }
-
-    chain.push(entry.timestamp)
-  }
-
-  const lastActivityAt = chain[chain.length - 1] ?? ''
-  const current = Math.max(0, chain.length - 1)
-
-  return {
-    current,
-    lastPracticeDate: lastActivityAt ? getIsoDate(lastActivityAt) : '',
-    lastActivityAt,
-    lastStreakAt: current > 0 ? lastActivityAt : '',
-  }
+export function deriveStreakFromActivityTimestamps(
+  timestamps: string[],
+  freezeTimestamps: string[] = []
+): StreakState {
+  return deriveStreakWithFreezes(timestamps, freezeTimestamps)
 }
 
 export function reconcileStreakOnLogin(
@@ -431,10 +388,13 @@ export function applySessionToProgress(
     bestAccuracy: 0,
     totalSessions: 0,
   }
-  const isFirstTime = !langProgress.completedSnippetIds.includes(input.snippetId)
+  // Codigo proprio: o texto e escolhido pelo usuario, entao conta para XP e
+  // sequencia, mas nunca para ranking, recordes ou progresso do catalogo.
+  const isCustom = isCustomSnippetId(input.snippetId)
+  const isFirstTime = !isCustom && !langProgress.completedSnippetIds.includes(input.snippetId)
   const firstTimeBonus = isFirstTime ? 5 : 0
   const xpEarned = calculateXpEarned(input) + firstTimeBonus
-  const rankedEligible = isRankedSession(
+  const rankedEligible = !isCustom && isRankedSession(
     input.languageId,
     input.lenient ?? false,
     input.rankedMode ?? true
@@ -445,8 +405,10 @@ export function applySessionToProgress(
   if (isFirstTime) {
     langProgress.completedSnippetIds.push(input.snippetId)
   }
-  langProgress.bestWPM = Math.max(langProgress.bestWPM, input.wpm)
-  langProgress.bestAccuracy = Math.max(langProgress.bestAccuracy, input.accuracy)
+  if (!isCustom) {
+    langProgress.bestWPM = Math.max(langProgress.bestWPM, input.wpm)
+    langProgress.bestAccuracy = Math.max(langProgress.bestAccuracy, input.accuracy)
+  }
   langProgress.totalSessions++
   progress.languages[input.languageId] = langProgress
 
@@ -527,6 +489,10 @@ export function hasMeaningfulProgress(progress: UserProgress): boolean {
 
 export function isRankedEligibleLanguage(languageId: string): boolean {
   return !languageId.startsWith('text-')
+}
+
+export function isRankedEligibleSnippet(languageId: string, snippetId: string): boolean {
+  return isRankedEligibleLanguage(languageId) && !isCustomSnippetId(snippetId)
 }
 
 export function isRankedSession(
