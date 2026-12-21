@@ -4,13 +4,13 @@ import type { SupabaseClient } from '@supabase/supabase-js'
 import { getAllLanguageMetas } from '@/data/metadata'
 import type { Database } from '@/lib/supabase/database'
 import {
-  MAX_SAVED_SNIPPETS,
   normalizeCustomCode,
   validateCustomCode,
   validateCustomSnippetName,
   type CustomSnippet,
   type CustomSnippetError,
 } from '@/lib/custom-snippets'
+import { getSnippetLibraryPolicy } from './plus-rules'
 
 type DBClient = SupabaseClient<Database>
 type UserSnippetRow = Database['public']['Tables']['user_snippets']['Row']
@@ -45,7 +45,7 @@ export async function listUserSnippets(supabase: DBClient, userId: string): Prom
     .select('*')
     .eq('user_id', userId)
     .order('created_at', { ascending: false })
-    .limit(MAX_SAVED_SNIPPETS)
+    .limit(Math.max(1, getSnippetLibraryPolicy(true).limit))
   if (error) throw error
   return (data ?? []).map(mapRow)
 }
@@ -61,7 +61,7 @@ export async function createUserSnippet(
   const codeError = validateCustomCode(input.code)
   if (codeError) return { error: codeError }
 
-  if ((await countUserSnippets(supabase, userId)) >= MAX_SAVED_SNIPPETS) {
+  if ((await countUserSnippets(supabase, userId)) >= getSnippetLibraryPolicy(true).limit) {
     return { error: 'limitReached' }
   }
 

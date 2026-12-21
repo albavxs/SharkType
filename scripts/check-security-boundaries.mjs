@@ -83,6 +83,7 @@ assert(
 const sensitiveServerModules = [
   'lib/supabase/admin.ts',
   'lib/server/asaas.ts',
+  'lib/server/plus-rules.ts',
   'lib/server/access-control.ts',
   'lib/server/auth-profile.ts',
   'lib/server/premium-content.ts',
@@ -184,6 +185,38 @@ for (const file of sourceFiles) {
       !/process\.env(?:\.|\[['"])(?:ASAAS_API_KEY|ASAAS_WEBHOOK_TOKEN)(?:['"]\])?/.test(source),
       `Asaas secrets must not be accessed by client code: ${file}`,
     )
+  }
+}
+
+const plusFacade = await text('lib/server/plus-rules.ts')
+assert(
+  plusFacade.includes("@albavxs/sharktype-premium/plus"),
+  'Plus business rules must remain delegated to the private package',
+)
+
+// Plus business rules and account allowlists live only in the private package. This repo
+// is public: these names must never be defined here again.
+const privateRuleDefinitions = [
+  // A definition with its own value; re-exports from the private module (`= plus.X`) are fine.
+  /\b(?:const|let|var)\s+(?:PLUS_GRANTING_STATUSES|STREAK_FREEZES_PER_MONTH|ALWAYS_MASTERY_CONCEPTS|MAX_SAVED_SNIPPETS|PLUS_TEST_PLAN_USER_IDS|PLUS_TEST_PLAN|planStreakFreezes|isTrackMasteryEligible|entitlementGrantsPlus)\b(?:\s*:[^=]+)?\s*=(?!\s*(?:plus|billing)\.)/,
+  /\bfunction\s+(?:planStreakFreezes|isTrackMasteryEligible|entitlementGrantsPlus|canUsePlusTestPlan)\b/,
+]
+const accountIdPattern = /\b[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}\b/i
+const privateRuleFiles = [
+  ...await walk('app'),
+  ...await walk('components'),
+  ...await walk('lib'),
+  ...await walk('hooks'),
+  ...await walk('scripts'),
+].filter((file) => /\.(?:ts|tsx|js|jsx|mjs|cjs)$/.test(file) && !file.endsWith('premium-plus-fallback.ts'))
+
+for (const file of privateRuleFiles) {
+  const source = await text(file)
+  for (const pattern of privateRuleDefinitions) {
+    assert(!pattern.test(source), `Plus business rules must live in the private package, not in ${file}`)
+  }
+  if (!file.startsWith('scripts')) {
+    assert(!accountIdPattern.test(source), `account ids must not be hard-coded in the public repo: ${file}`)
   }
 }
 

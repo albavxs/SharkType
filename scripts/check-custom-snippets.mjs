@@ -19,10 +19,8 @@ const {
   validateCustomSnippetName,
   containsLikelySecret,
   MAX_CUSTOM_SNIPPET_BYTES,
-  MAX_SAVED_SNIPPETS,
 } = await import('data:text/javascript;base64,' + Buffer.from(transpiled).toString('base64'))
 
-assert.equal(MAX_SAVED_SNIPPETS, 50)
 assert.equal(MAX_CUSTOM_SNIPPET_BYTES, 5120)
 
 // Session ids
@@ -72,7 +70,7 @@ const progressStore = source('lib/server/progress-store.ts')
 assert.match(progressStore, /if \(!isCustomSnippetId\(input\.snippetId\)\) \{\n\s+await recordFeedEvent/, 'Custom sessions stay out of the public feed.')
 
 const snippetsRoute = source('app/api/me/snippets/route.ts')
-const lockIndex = snippetsRoute.indexOf('if (!access.isPlus)')
+const lockIndex = snippetsRoute.indexOf('if (!policy.canSave)')
 const listIndex = snippetsRoute.indexOf('listUserSnippets(')
 assert.ok(lockIndex >= 0 && listIndex > lockIndex, 'Snippet contents only load after the Plus check.')
 assert.match(snippetsRoute, /sharedRateLimit/, 'Saving snippets must be rate limited.')

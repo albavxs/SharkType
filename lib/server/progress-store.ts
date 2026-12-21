@@ -26,6 +26,7 @@ import { recordFeedEvent } from './feed-store'
 import { isCustomSnippetId } from '@/lib/custom-snippets'
 import { getSafeErrorDetails, logStructuredError } from './safe-logging'
 import { applyStreakFreezesIfEligible, deleteStreakFreezes, listStreakFreezeTimestamps } from './streak-freeze-store'
+import { deriveStreakWithFreezes } from './plus-rules'
 
 type DBClient = SupabaseClient<Database>
 type TypingSessionRow = Database['public']['Tables']['typing_sessions']['Row']
@@ -536,13 +537,13 @@ export async function getUserProgressSnapshot(
   }
 
   const derivedStreak = sessionRows.length > 0
-    ? deriveStreakFromActivityTimestamps(sessionRows.map((row) => row.created_at), freezeTimestamps)
+    ? deriveStreakWithFreezes(sessionRows.map((row) => row.created_at), freezeTimestamps)
     : progress.streak
 
   if (sessionRows.length > 0) {
     progress.streak = derivedStreak
   } else if (!progressResult.data || !progress.streak.lastActivityAt) {
-    progress.streak = deriveStreakFromActivityTimestamps(sessionRows.map((row) => row.created_at), freezeTimestamps)
+    progress.streak = deriveStreakWithFreezes(sessionRows.map((row) => row.created_at), freezeTimestamps)
   }
 
   progress.streak = reconcileStreakOnLogin(progress.streak).streak
