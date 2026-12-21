@@ -107,6 +107,25 @@ export function isPixAutomaticEnabled(): boolean {
   return process.env.PLUS_PIX_AUTOMATIC_ENABLED?.trim().toLowerCase() === 'true'
 }
 
+// Sales of the real Plus plans stay paused until PLUS_SALES_ENABLED=true. Unset means paused,
+// so a missing variable never opens sales by accident. The test plan below ignores this flag.
+export function isPlusSalesEnabled(): boolean {
+  return process.env.PLUS_SALES_ENABLED?.trim().toLowerCase() === 'true'
+}
+
+// Super-admin-only plan for checking the whole production flow with a real charge:
+// checkout, webhook and Plus grant. R$ 5,00 is the Asaas minimum charge. It renews monthly
+// like the real monthly plan, so cancel and refund it in Asaas after the test.
+export const PLUS_TEST_PLAN_KEY = 'test'
+export const PLUS_TEST_PLAN = Object.freeze({
+  key: PLUS_TEST_PLAN_KEY,
+  cycle: 'MONTHLY' as AsaasSubscriptionCycle,
+  months: 1,
+  amount: 5,
+  itemName: 'SharkType Plus — Teste',
+  itemDescription: 'Plano de teste do SharkType Plus (somente super admin)',
+})
+
 export function getPlusPrice(): number {
   return getPlusPlan('monthly').amount
 }

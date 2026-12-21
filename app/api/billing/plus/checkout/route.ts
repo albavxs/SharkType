@@ -9,8 +9,13 @@ import {
   getAsaasConfig,
   getPlusPlan,
   isPlusPlanKey,
+  isPlusSalesEnabled,
+  PLUS_TEST_PLAN,
+  PLUS_TEST_PLAN_KEY,
   type PlusPlanKey,
 } from '@/lib/server/asaas'
+
+type RequestedPlan = PlusPlanKey | typeof PLUS_TEST_PLAN_KEY
 
 const CHECKOUT_REUSE_WINDOW_MS = 15 * 60_000
 
@@ -20,9 +25,10 @@ function getCallbackBaseUrl(request: Request): string {
   return new URL(request.url).origin
 }
 
-async function readRequestedPlan(request: Request): Promise<PlusPlanKey | null> {
+async function readRequestedPlan(request: Request): Promise<RequestedPlan | null> {
   const body = await request.json().catch(() => ({})) as { plan?: unknown }
   if (body.plan == null) return 'monthly'
+  if (body.plan === PLUS_TEST_PLAN_KEY) return PLUS_TEST_PLAN_KEY
   return isPlusPlanKey(body.plan) ? body.plan : null
 }
 
@@ -47,6 +53,11 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: 'Invalid Plus plan.' }, { status: 400 })
   }
 
+  const isTestPlan = requestedPlan === PLUS_TEST_PLAN_KEY
+  if (!isTestPlan && !isPlusSalesEnabled()) {
+    return NextResponse.json({ error: 'As assinaturas do Plus estão pausadas no momento.' }, { status: 403 })
+  }
+
   try {
     const config = getAsaasConfig()
     if (config.sandbox) {
@@ -57,11 +68,16 @@ export async function POST(request: Request) {
     }
 
     const access = await getUserAccess(supabase, user)
-    if (access.isPlus) {
+    if (isTestPlan) {
+      // Super admins always read as Plus, so the "already Plus" check does not apply here.
+      if (!access.isSuperAdmin) {
+        return NextResponse.json({ error: 'Invalid Plus plan.' }, { status: 400 })
+      }
+    } else if (access.isPlus) {
       return NextResponse.json({ error: 'Plus access is already active.' }, { status: 409 })
     }
 
-    const plan = getPlusPlan(requestedPlan)
+    const plan = isTestPlan ? PLUS_TEST_PLAN : getPlusPlan(requestedPlan)
     const admin = createAdminClient()
     const recentThreshold = new Date(Date.now() - CHECKOUT_REUSE_WINDOW_MS).toISOString()
     const prefix = `sharktype:plus:${plan.key}:`

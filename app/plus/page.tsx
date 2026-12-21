@@ -24,24 +24,26 @@ type OfferPlan = {
 type OfferPayload = {
   plans: OfferPlan[]
   checkoutEnabled: boolean
+  salesEnabled?: boolean
   pixAutomaticEnabled?: boolean
+  testPlan?: { key: 'test'; price: number }
 }
 
 const planOrder: PlanKey[] = ['monthly', 'quarterly', 'semiannual', 'annual']
 
 export default function PlusPage() {
   const router = useRouter()
-  const { user, profile } = useAuth()
-  const { isPlus, isLoading: accessLoading } = useUserAccess()
+  const { user } = useAuth()
+  const { isPlus, isSuperAdmin, isLoading: accessLoading } = useUserAccess()
   const { locale } = useLocale()
   const [error, setError] = useState<string | null>(null)
-  const [pendingPlan, setPendingPlan] = useState<PlanKey | 'sandbox' | null>(null)
+  const [pendingPlan, setPendingPlan] = useState<PlanKey | 'test' | 'sandbox' | null>(null)
   const [offer, setOffer] = useState<OfferPayload | null>(null)
   const [selectedPlan, setSelectedPlan] = useState<PlanKey>('monthly')
 
   useEffect(() => {
-    if (!accessLoading && isPlus) router.replace('/settings/billing')
-  }, [accessLoading, isPlus, router])
+    if (!accessLoading && isPlus && !isSuperAdmin) router.replace('/settings/billing')
+  }, [accessLoading, isPlus, isSuperAdmin, router])
 
   useEffect(() => {
     let active = true
@@ -75,7 +77,7 @@ export default function PlusPage() {
   }, [offer])
 
   const currentPlan = plans.find((plan) => plan.key === selectedPlan) ?? plans[0]
-  const isSuperAdmin = profile?.isSuperUser === true
+  const salesEnabled = offer?.salesEnabled === true
 
   function planLabel(key: PlanKey) {
     if (locale === 'pt') {
@@ -91,7 +93,7 @@ export default function PlusPage() {
     }).format(value)
   }
 
-  async function openCommercialCheckout(plan: PlanKey) {
+  async function openCommercialCheckout(plan: PlanKey | 'test') {
     if (!user) {
       router.push('/login')
       return
@@ -141,7 +143,7 @@ export default function PlusPage() {
     ? ['Desafios Mastery avançados', 'Progressão por estrelas', 'Camada Mastery nas trilhas elegíveis', 'Catálogo avançado em expansão']
     : ['Advanced Mastery challenges', 'Star-based progression', 'Mastery layer on eligible tracks', 'An expanding advanced catalog']
 
-  if (user && (accessLoading || isPlus)) {
+  if (user && (accessLoading || (isPlus && !isSuperAdmin))) {
     return (
       <main className="relative min-h-screen" style={{ backgroundColor: 'var(--bg)', color: 'var(--text)' }}>
         <SceneWrapper />
@@ -208,7 +210,7 @@ export default function PlusPage() {
               <p className="text-xs font-semibold uppercase tracking-[0.2em]" style={{ color: 'var(--main)' }}>{locale === 'pt' ? 'Escolha seu ciclo' : 'Choose your billing cycle'}</p>
               <h2 className="mt-2 text-2xl font-bold">{locale === 'pt' ? 'Um Plus, quatro opções.' : 'One Plus, four options.'}</h2>
             </div>
-            {!offer?.checkoutEnabled ? <span className="text-xs" style={{ color: 'var(--sub)' }}>{locale === 'pt' ? 'Checkout comercial ainda em homologação.' : 'Commercial checkout is still in validation.'}</span> : null}
+            {!offer?.checkoutEnabled ? <span className="text-xs" style={{ color: 'var(--sub)' }}>{locale === 'pt' ? 'Checkout comercial ainda em homologação.' : 'Commercial checkout is still in validation.'}</span> : !salesEnabled ? <span className="text-xs" style={{ color: 'var(--sub)' }}>{locale === 'pt' ? 'Assinaturas abrem em breve.' : 'Subscriptions open soon.'}</span> : null}
           </div>
 
           <div className="mt-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
@@ -237,13 +239,13 @@ export default function PlusPage() {
             <button
               type="button"
               onClick={() => void openCommercialCheckout(selectedPlan)}
-              disabled={Boolean(pendingPlan) || !offer?.checkoutEnabled || !currentPlan?.configured}
+              disabled={Boolean(pendingPlan) || !offer?.checkoutEnabled || !salesEnabled || !currentPlan?.configured}
               className="w-full rounded-xl px-5 py-3.5 text-sm font-semibold transition-all enabled:cursor-pointer enabled:hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-45"
               style={{ backgroundColor: 'var(--main)', color: 'var(--bg)' }}
             >
               {pendingPlan === selectedPlan
                 ? t('authWorking', locale)
-                : !offer?.checkoutEnabled
+                : !offer?.checkoutEnabled || !salesEnabled
                   ? locale === 'pt' ? 'Cartão em breve' : 'Card coming soon'
                   : !currentPlan?.configured
                     ? locale === 'pt' ? 'Preço em definição' : 'Price coming soon'
@@ -257,11 +259,13 @@ export default function PlusPage() {
                   if (!user) router.push('/login')
                   else router.push(`/plus/pix-automatic?plan=${selectedPlan}`)
                 }}
-                disabled={!currentPlan?.configured}
+                disabled={!salesEnabled || !currentPlan?.configured}
                 className="w-full rounded-xl border px-5 py-3.5 text-sm font-semibold transition-all enabled:cursor-pointer enabled:hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-45"
                 style={{ borderColor: 'color-mix(in srgb, var(--main) 40%, transparent)', color: 'var(--main)', backgroundColor: 'color-mix(in srgb, var(--main) 8%, transparent)' }}
               >
-                {currentPlan?.configured
+                {!salesEnabled
+                  ? locale === 'pt' ? 'Pix Automático em breve' : 'Automatic Pix coming soon'
+                  : currentPlan?.configured
                   ? locale === 'pt' ? `Pix Automático · ${planLabel(selectedPlan)}` : `Automatic Pix · ${planLabel(selectedPlan)}`
                   : locale === 'pt' ? 'Preço em definição' : 'Price coming soon'}
               </button>
@@ -280,6 +284,26 @@ export default function PlusPage() {
         </section>
 
         {isSuperAdmin ? (
+          <section className="rounded-2xl border p-5" style={{ borderColor: 'color-mix(in srgb, var(--main) 30%, transparent)', backgroundColor: 'var(--sub-alt)' }}>
+            <p className="text-xs font-semibold uppercase tracking-[0.18em]" style={{ color: 'var(--main)' }}>{locale === 'pt' ? 'Super admin · Plano Teste' : 'Super admin · Test plan'}</p>
+            <p className="mt-2 text-xs leading-5" style={{ color: 'var(--sub)' }}>
+              {locale === 'pt'
+                ? `Assinatura mensal real de ${formatPrice(offer?.testPlan?.price ?? 5)} no cartão, que passa pelo fluxo inteiro: checkout, webhook e liberação do Plus. Depois do teste, cancele a assinatura e estorne a cobrança no Asaas.`
+                : `A real monthly card subscription of ${formatPrice(offer?.testPlan?.price ?? 5)} that runs the whole flow: checkout, webhook and Plus grant. After the test, cancel the subscription and refund the charge in Asaas.`}
+            </p>
+            <button
+              type="button"
+              onClick={() => void openCommercialCheckout('test')}
+              disabled={Boolean(pendingPlan) || !offer?.checkoutEnabled}
+              className="mt-4 rounded-lg px-4 py-2 text-xs font-semibold transition-all enabled:cursor-pointer enabled:hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-50"
+              style={{ backgroundColor: 'var(--main)', color: 'var(--bg)' }}
+            >
+              {pendingPlan === 'test' ? t('authWorking', locale) : locale === 'pt' ? `Assinar Plano Teste — ${formatPrice(offer?.testPlan?.price ?? 5)}` : `Subscribe to test plan — ${formatPrice(offer?.testPlan?.price ?? 5)}`}
+            </button>
+          </section>
+        ) : null}
+
+        {isSuperAdmin && !offer?.checkoutEnabled ? (
           <section className="rounded-2xl border p-5" style={{ borderColor: 'color-mix(in srgb, var(--sub) 16%, transparent)', backgroundColor: 'var(--sub-alt)' }}>
             <p className="text-xs font-semibold uppercase tracking-[0.18em]" style={{ color: 'var(--sub)' }}>Developer · Asaas Sandbox</p>
             <p className="mt-2 text-xs leading-5" style={{ color: 'var(--sub)' }}>{locale === 'pt' ? 'Cria uma assinatura recorrente de teste de R$ 1,00. Esse fluxo valida checkout e webhook, mas nunca concede Plus.' : 'Creates a R$1.00 recurring test subscription. It validates checkout and webhooks but never grants Plus.'}</p>
