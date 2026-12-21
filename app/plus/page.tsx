@@ -26,7 +26,7 @@ type OfferPayload = {
   checkoutEnabled: boolean
   salesEnabled?: boolean
   pixAutomaticEnabled?: boolean
-  testPlan?: { key: 'test'; price: number }
+  testPlan?: { key: 'test'; price: number } | null
 }
 
 const planOrder: PlanKey[] = ['monthly', 'quarterly', 'semiannual', 'annual']
@@ -42,8 +42,8 @@ export default function PlusPage() {
   const [selectedPlan, setSelectedPlan] = useState<PlanKey>('monthly')
 
   useEffect(() => {
-    if (!accessLoading && isPlus && !isSuperAdmin) router.replace('/settings/billing')
-  }, [accessLoading, isPlus, isSuperAdmin, router])
+    if (!accessLoading && isPlus) router.replace('/settings/billing')
+  }, [accessLoading, isPlus, router])
 
   useEffect(() => {
     let active = true
@@ -143,7 +143,7 @@ export default function PlusPage() {
     ? ['Desafios Mastery avançados', 'Progressão por estrelas', 'Camada Mastery nas trilhas elegíveis', 'Catálogo avançado em expansão']
     : ['Advanced Mastery challenges', 'Star-based progression', 'Mastery layer on eligible tracks', 'An expanding advanced catalog']
 
-  if (user && (accessLoading || (isPlus && !isSuperAdmin))) {
+  if (user && (accessLoading || isPlus)) {
     return (
       <main className="relative min-h-screen" style={{ backgroundColor: 'var(--bg)', color: 'var(--text)' }}>
         <SceneWrapper />
@@ -283,13 +283,13 @@ export default function PlusPage() {
           {error ? <p className="mt-4 text-sm" style={{ color: 'var(--error)' }}>{error}</p> : null}
         </section>
 
-        {isSuperAdmin ? (
+        {offer?.testPlan ? (
           <section className="rounded-2xl border p-5" style={{ borderColor: 'color-mix(in srgb, var(--main) 30%, transparent)', backgroundColor: 'var(--sub-alt)' }}>
-            <p className="text-xs font-semibold uppercase tracking-[0.18em]" style={{ color: 'var(--main)' }}>{locale === 'pt' ? 'Super admin · Plano Teste' : 'Super admin · Test plan'}</p>
+            <p className="text-xs font-semibold uppercase tracking-[0.18em]" style={{ color: 'var(--main)' }}>{locale === 'pt' ? 'Plano Teste' : 'Test plan'}</p>
             <p className="mt-2 text-xs leading-5" style={{ color: 'var(--sub)' }}>
               {locale === 'pt'
-                ? `Assinatura mensal real de ${formatPrice(offer?.testPlan?.price ?? 5)} no cartão, que passa pelo fluxo inteiro: checkout, webhook e liberação do Plus. Depois do teste, cancele a assinatura e estorne a cobrança no Asaas.`
-                : `A real monthly card subscription of ${formatPrice(offer?.testPlan?.price ?? 5)} that runs the whole flow: checkout, webhook and Plus grant. After the test, cancel the subscription and refund the charge in Asaas.`}
+                ? `Assinatura mensal real de ${formatPrice(offer.testPlan.price)} no cartão, que passa pelo fluxo inteiro: checkout, webhook e liberação do Plus. Depois do teste, cancele a assinatura e estorne a cobrança no Asaas.`
+                : `A real monthly card subscription of ${formatPrice(offer.testPlan.price)} that runs the whole flow: checkout, webhook and Plus grant. After the test, cancel the subscription and refund the charge in Asaas.`}
             </p>
             <button
               type="button"
@@ -298,7 +298,7 @@ export default function PlusPage() {
               className="mt-4 rounded-lg px-4 py-2 text-xs font-semibold transition-all enabled:cursor-pointer enabled:hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-50"
               style={{ backgroundColor: 'var(--main)', color: 'var(--bg)' }}
             >
-              {pendingPlan === 'test' ? t('authWorking', locale) : locale === 'pt' ? `Assinar Plano Teste — ${formatPrice(offer?.testPlan?.price ?? 5)}` : `Subscribe to test plan — ${formatPrice(offer?.testPlan?.price ?? 5)}`}
+              {pendingPlan === 'test' ? t('authWorking', locale) : locale === 'pt' ? `Assinar Plano Teste — ${formatPrice(offer.testPlan.price)}` : `Subscribe to test plan — ${formatPrice(offer.testPlan.price)}`}
             </button>
           </section>
         ) : null}

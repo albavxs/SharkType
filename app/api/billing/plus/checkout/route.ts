@@ -9,6 +9,7 @@ import {
   getAsaasConfig,
   getPlusPlan,
   isPlusPlanKey,
+  canUsePlusTestPlan,
   isPlusSalesEnabled,
   PLUS_TEST_PLAN,
   PLUS_TEST_PLAN_KEY,
@@ -54,6 +55,9 @@ export async function POST(request: Request) {
   }
 
   const isTestPlan = requestedPlan === PLUS_TEST_PLAN_KEY
+  if (isTestPlan && !canUsePlusTestPlan(user.id)) {
+    return NextResponse.json({ error: 'Invalid Plus plan.' }, { status: 400 })
+  }
   if (!isTestPlan && !isPlusSalesEnabled()) {
     return NextResponse.json({ error: 'As assinaturas do Plus estão pausadas no momento.' }, { status: 403 })
   }
@@ -68,12 +72,7 @@ export async function POST(request: Request) {
     }
 
     const access = await getUserAccess(supabase, user)
-    if (isTestPlan) {
-      // Super admins always read as Plus, so the "already Plus" check does not apply here.
-      if (!access.isSuperAdmin) {
-        return NextResponse.json({ error: 'Invalid Plus plan.' }, { status: 400 })
-      }
-    } else if (access.isPlus) {
+    if (access.isPlus) {
       return NextResponse.json({ error: 'Plus access is already active.' }, { status: 409 })
     }
 

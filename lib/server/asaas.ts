@@ -113,18 +113,28 @@ export function isPlusSalesEnabled(): boolean {
   return process.env.PLUS_SALES_ENABLED?.trim().toLowerCase() === 'true'
 }
 
-// Super-admin-only plan for checking the whole production flow with a real charge:
-// checkout, webhook and Plus grant. R$ 5,00 is the Asaas minimum charge. It renews monthly
-// like the real monthly plan, so cancel and refund it in Asaas after the test.
+// Test plan for checking the whole production flow with a real charge: checkout, webhook
+// and Plus grant. Only the accounts below can buy it. It renews monthly like the real
+// monthly plan, so cancel and refund it in Asaas after the test.
 export const PLUS_TEST_PLAN_KEY = 'test'
 export const PLUS_TEST_PLAN = Object.freeze({
   key: PLUS_TEST_PLAN_KEY,
   cycle: 'MONTHLY' as AsaasSubscriptionCycle,
   months: 1,
-  amount: 5,
+  amount: 1,
   itemName: 'SharkType Plus — Teste',
-  itemDescription: 'Plano de teste do SharkType Plus (somente super admin)',
+  itemDescription: 'Plano de teste do SharkType Plus',
 })
+
+// Account ids (auth.users.id) allowed to buy the test plan. Ids, not usernames, because a
+// username can be changed and then claimed by someone else.
+const PLUS_TEST_PLAN_USER_IDS: ReadonlySet<string> = new Set([
+  '381a1b8d-cdb5-4d22-ad8c-7533f1aba741', // murilo
+])
+
+export function canUsePlusTestPlan(userId: string | null | undefined): boolean {
+  return Boolean(userId && PLUS_TEST_PLAN_USER_IDS.has(userId))
+}
 
 export function getPlusPrice(): number {
   return getPlusPlan('monthly').amount
