@@ -9,6 +9,7 @@ import {
   getPlusPlan,
   isPixAutomaticEnabled,
   isPlusPlanKey,
+  isPlusSalesEnabled,
   upsertAsaasCustomer,
   type PlusPlanKey,
 } from '@/lib/server/asaas'
@@ -30,6 +31,10 @@ async function readInput(request: Request): Promise<{ plan: PlusPlanKey; cpfCnpj
 export async function POST(request: Request) {
   if (!isPixAutomaticEnabled()) {
     return NextResponse.json({ error: 'O Pix Automático ainda não está disponível.' }, { status: 404 })
+  }
+
+  if (!isPlusSalesEnabled()) {
+    return NextResponse.json({ error: 'As assinaturas do Plus estão pausadas no momento.' }, { status: 403 })
   }
 
   const supabase = await createClient()
