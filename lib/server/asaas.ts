@@ -62,8 +62,7 @@ type PrivateBillingRuntime = {
     key: PlusPlanKey
     cycle: AsaasSubscriptionCycle
     months: number
-    envName: string
-    fallbackEnvName?: string
+    price: number
     itemName: string
     itemDescription: string
     amount: number
