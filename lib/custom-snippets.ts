@@ -4,7 +4,6 @@
 export const CUSTOM_SNIPPET_PREFIX = 'custom:'
 export const CUSTOM_PASTE_SNIPPET_ID = `${CUSTOM_SNIPPET_PREFIX}paste`
 export const MAX_CUSTOM_SNIPPET_BYTES = 5 * 1024
-export const MAX_SAVED_SNIPPETS = 50
 export const MAX_CUSTOM_SNIPPET_NAME_LENGTH = 60
 
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i

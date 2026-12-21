@@ -10,20 +10,9 @@ import { getBaseSnippetsForLanguage } from '@/lib/server/base-practice'
 import type { Language, LanguageMeta, Snippet } from '@/lib/types'
 import { getLanguageMetaById } from '@/data/metadata'
 import type { UserAccess } from './access-control'
+import { isTrackMasteryEligible, MASTERY_STARS_PER_CHALLENGE } from './plus-rules'
 
 const fullLanguageSnippetCache = new Map<string, Promise<Snippet[]>>()
-
-const ALWAYS_MASTERY_CONCEPTS = new Set([
-  'conditionals',
-  'variables',
-  'functions',
-  'objects',
-  'loops',
-  'types',
-  'errors',
-  'classes',
-  'advanced',
-])
 
 export interface TrackAccessSummary {
   plusEligible: boolean
@@ -133,13 +122,6 @@ function assertPremiumCoverage(input: {
   throw new PremiumContentUnavailableError(
     `Premium content for ${input.languageId} is incomplete (${input.resolvedTotal}/${input.expectedTotal}).`,
   )
-}
-
-function isTrackMasteryEligible(track: Track, summary: TrackAccessSummary): boolean {
-  if (track.textLanguages) return false
-  if (track.section === 'concept') return ALWAYS_MASTERY_CONCEPTS.has(track.id)
-  if (track.section === 'focused' || track.section === 'cyberdevops') return summary.totalCount > 4
-  return false
 }
 
 function buildTrackBaseSummary(track: Track): TrackBaseSummary {
@@ -274,7 +256,7 @@ export function listTrackMasterySummary(): Record<string, TrackMasterySummary> {
           eligible,
           available: eligible && challengeCount > 0,
           challengeCount,
-          totalStars: challengeCount * 3,
+          totalStars: challengeCount * MASTERY_STARS_PER_CHALLENGE,
         },
       ] as const
     }),
@@ -402,7 +384,7 @@ export async function getTrackMasteryPayload(
       eligible: true,
       available: masterySnippets.length > 0,
       challengeCount: masterySnippets.length,
-      totalStars: masterySnippets.length * 3,
+      totalStars: masterySnippets.length * MASTERY_STARS_PER_CHALLENGE,
     },
   }
 }

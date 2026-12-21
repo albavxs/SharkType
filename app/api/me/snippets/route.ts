@@ -5,7 +5,7 @@ import { getSupabaseEnv, getSupabaseEnvErrorPayload } from '@/lib/supabase/env'
 import { getUserAccess } from '@/lib/server/access-control'
 import { sharedRateLimit } from '@/lib/server/rate-limit'
 import { countUserSnippets, createUserSnippet, listUserSnippets } from '@/lib/server/user-snippets-store'
-import { MAX_SAVED_SNIPPETS } from '@/lib/custom-snippets'
+import { getSnippetLibraryPolicy } from '@/lib/server/plus-rules'
 
 const NO_STORE = { 'Cache-Control': 'private, no-store' }
 
@@ -37,17 +37,18 @@ export async function GET() {
 
     // Sem Plus a biblioteca fica trancada: o servidor informa so quantos
     // trechos existem, nunca o conteudo.
-    if (!access.isPlus) {
+    const policy = getSnippetLibraryPolicy(access.isPlus)
+    if (!policy.canSave) {
       const count = await countUserSnippets(admin, auth.user.id)
       return NextResponse.json(
-        { locked: true, count, limit: MAX_SAVED_SNIPPETS, snippets: [] },
+        { locked: true, count, limit: policy.limit, snippets: [] },
         { headers: NO_STORE }
       )
     }
 
     const snippets = await listUserSnippets(admin, auth.user.id)
     return NextResponse.json(
-      { locked: false, count: snippets.length, limit: MAX_SAVED_SNIPPETS, snippets },
+      { locked: false, count: snippets.length, limit: policy.limit, snippets },
       { headers: NO_STORE }
     )
   } catch (listError) {
@@ -85,7 +86,7 @@ export async function POST(request: Request) {
 
   try {
     const access = await getUserAccess(auth.supabase, auth.user)
-    if (!access.isPlus) {
+    if (!getSnippetLibraryPolicy(access.isPlus).canSave) {
       return NextResponse.json({ error: 'Plus required.', code: 'plusRequired' }, { status: 403 })
     }
 

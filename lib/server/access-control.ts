@@ -3,6 +3,7 @@ import 'server-only'
 import type { SupabaseClient, User } from '@supabase/supabase-js'
 import type { Database } from '@/lib/supabase/database'
 import { createAdminClient } from '@/lib/supabase/admin'
+import { entitlementGrantsPlus, PLUS_GRANTING_STATUSES } from './plus-rules'
 
 export type PlanId = 'free' | 'plus'
 export type AccessRole = 'user' | 'super_admin'
@@ -26,25 +27,6 @@ export const anonymousAccess: UserAccess = {
   isAuthenticated: false,
   isPlus: false,
   isSuperAdmin: false,
-}
-
-// `active` and `manual_grant` count while not expired (no end date means open-ended, as
-// for manual grants). `past_due` (charge being retried) and `cancelled` (stopped renewing)
-// keep only the period already paid, so they always need a future end date.
-const PLUS_GRANTING_STATUSES = ['active', 'manual_grant', 'past_due', 'cancelled'] as const
-
-function entitlementGrantsPlus(
-  row: { status: string; expires_at: string | null },
-  nowMs: number,
-): boolean {
-  const expiresMs = row.expires_at ? new Date(row.expires_at).getTime() : null
-  if (row.status === 'active' || row.status === 'manual_grant') {
-    return expiresMs === null || expiresMs > nowMs
-  }
-  if (row.status === 'past_due' || row.status === 'cancelled') {
-    return expiresMs !== null && expiresMs > nowMs
-  }
-  return false
 }
 
 export async function getUserAccess(_supabase: DBClient, user: Pick<User, 'id'> | null): Promise<UserAccess> {

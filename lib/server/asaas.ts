@@ -86,6 +86,32 @@ type PrivateBillingRuntime = {
     sandbox: boolean
   }>
   getWebhookToken: () => string
+  isPixAutomaticEnabled: () => boolean
+  isPlusSalesEnabled: () => boolean
+  resolveCheckoutPlan: (input: {
+    requested: unknown
+    userId: string | null | undefined
+    channel?: 'card' | 'pix_automatic'
+  }) => { plan: CheckoutPlan } | { error: 'invalid' | 'salesPaused' | 'unavailable' }
+  getPlusOffer: (userId: string | null | undefined) => PlusOffer
+}
+
+// A plan a checkout may buy: one of the real plans, or the private test plan.
+export interface CheckoutPlan {
+  key: string
+  cycle: AsaasSubscriptionCycle
+  months: number
+  amount: number
+  itemName: string
+  itemDescription: string
+}
+
+export interface PlusOffer {
+  plans: PublicPlusPlan[]
+  checkoutEnabled: boolean
+  salesEnabled: boolean
+  pixAutomaticEnabled: boolean
+  testPlan: { key: string; price: number } | null
 }
 
 const billing = privateBillingModule as unknown as PrivateBillingRuntime
@@ -101,40 +127,11 @@ export const upsertAsaasCustomer = billing.upsertAsaasCustomer
 export const createAsaasPixAutomaticAuthorization = billing.createAsaasPixAutomaticAuthorization
 export const getWebhookToken = billing.getWebhookToken
 
-// Asaas only offers Pix Automático to PJ accounts whose CNPJ is at least 6 months old,
-// so the flow stays off unless the account is eligible and this is set to "true".
-export function isPixAutomaticEnabled(): boolean {
-  return process.env.PLUS_PIX_AUTOMATIC_ENABLED?.trim().toLowerCase() === 'true'
-}
-
-// Sales of the real Plus plans stay paused until PLUS_SALES_ENABLED=true. Unset means paused,
-// so a missing variable never opens sales by accident. The test plan below ignores this flag.
-export function isPlusSalesEnabled(): boolean {
-  return process.env.PLUS_SALES_ENABLED?.trim().toLowerCase() === 'true'
-}
-
-// Test plan for checking the whole production flow with a real charge: checkout, webhook
-// and Plus grant. Only the accounts below can buy it. It renews monthly like the real
-// monthly plan, so cancel and refund it in Asaas after the test.
-export const PLUS_TEST_PLAN_KEY = 'test'
-export const PLUS_TEST_PLAN = Object.freeze({
-  key: PLUS_TEST_PLAN_KEY,
-  cycle: 'MONTHLY' as AsaasSubscriptionCycle,
-  months: 1,
-  amount: 1,
-  itemName: 'SharkType Plus — Teste',
-  itemDescription: 'Plano de teste do SharkType Plus',
-})
-
-// Account ids (auth.users.id) allowed to buy the test plan. Ids, not usernames, because a
-// username can be changed and then claimed by someone else.
-const PLUS_TEST_PLAN_USER_IDS: ReadonlySet<string> = new Set([
-  '381a1b8d-cdb5-4d22-ad8c-7533f1aba741', // murilo
-])
-
-export function canUsePlusTestPlan(userId: string | null | undefined): boolean {
-  return Boolean(userId && PLUS_TEST_PLAN_USER_IDS.has(userId))
-}
+// Sales pause, Pix Automático flag, test plan and who may buy it are private rules.
+export const isPixAutomaticEnabled = billing.isPixAutomaticEnabled
+export const isPlusSalesEnabled = billing.isPlusSalesEnabled
+export const resolveCheckoutPlan = billing.resolveCheckoutPlan
+export const getPlusOffer = billing.getPlusOffer
 
 export function getPlusPrice(): number {
   return getPlusPlan('monthly').amount

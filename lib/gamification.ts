@@ -1,5 +1,5 @@
 import { getRankFromScore, type RankState } from './ranks'
-import { STREAK_EXPIRY_WINDOW_MS, deriveStreakWithFreezes } from './streak-freeze'
+import { STREAK_EXPIRY_WINDOW_MS, deriveStreakFromActivityTimestamps as deriveBaseStreak } from './streak'
 import { isCustomSnippetId } from './custom-snippets'
 import { Difficulty } from './types'
 
@@ -219,11 +219,8 @@ function expireStreakIfNeeded(streakInput: StreakState, nowIso: string): StreakS
   }
 }
 
-export function deriveStreakFromActivityTimestamps(
-  timestamps: string[],
-  freezeTimestamps: string[] = []
-): StreakState {
-  return deriveStreakWithFreezes(timestamps, freezeTimestamps)
+export function deriveStreakFromActivityTimestamps(timestamps: string[]): StreakState {
+  return deriveBaseStreak(timestamps)
 }
 
 export function reconcileStreakOnLogin(

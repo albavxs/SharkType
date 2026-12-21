@@ -8,7 +8,7 @@ import {
   countFreezesInMonth,
   getFreezeMonth,
   planStreakFreezes,
-} from '@/lib/streak-freeze'
+} from './plus-rules'
 import { getSafeErrorDetails, logStructuredError } from './safe-logging'
 
 type DBClient = SupabaseClient<Database>
