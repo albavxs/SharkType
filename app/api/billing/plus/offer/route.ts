@@ -1,12 +1,10 @@
 import { NextResponse } from 'next/server'
-import { isCommercialCheckoutEnabled, listPublicPlusPlans } from '@/lib/server/asaas'
+import { createClient } from '@/lib/supabase/server'
+import { getPlusOffer } from '@/lib/server/asaas'
 
 export async function GET() {
-  return NextResponse.json(
-    {
-      plans: listPublicPlusPlans(),
-      checkoutEnabled: isCommercialCheckoutEnabled(),
-    },
-    { headers: { 'Cache-Control': 'no-store' } },
-  )
+  const supabase = await createClient()
+  const { data: { user } } = await supabase.auth.getUser()
+
+  return NextResponse.json(getPlusOffer(user?.id), { headers: { 'Cache-Control': 'no-store' } })
 }

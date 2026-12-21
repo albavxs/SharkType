@@ -9,6 +9,9 @@ import { useAuth } from '@/hooks/useAuth'
 import { useLocale } from '@/hooks/useLocale'
 import { t } from '@/lib/i18n'
 
+// Supabase lets the project set the email OTP length anywhere from 6 to 10 digits.
+const OTP_MAX_LENGTH = 10
+
 export default function VerifyEmailClient() {
   const router = useRouter()
   const searchParams = useSearchParams()
@@ -89,11 +92,12 @@ export default function VerifyEmailClient() {
           </span>
           <input
             value={code}
-            onChange={(event) => setCode(event.target.value.replace(/\D/g, '').slice(0, 6))}
+            onChange={(event) => setCode(event.target.value.replace(/\D/g, '').slice(0, OTP_MAX_LENGTH))}
             inputMode="numeric"
+            autoComplete="one-time-code"
             pattern="[0-9]*"
             required
-            placeholder="123456"
+            placeholder="12345678"
             className="w-full rounded-2xl border px-4 py-3 text-center text-lg font-semibold tracking-[0.5em] outline-none"
             style={{
               borderColor: 'color-mix(in srgb, var(--sub) 24%, transparent)',

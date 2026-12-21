@@ -449,6 +449,63 @@ const dict: Record<string, Record<Locale, string>> = {
     en: 'Start in Discord to introduce yourself, then explore the Few Soldiers repositories. The goal is to make it easier for people to contribute with code, review, content, or feedback.',
   },
   communityBackHome: { pt: 'Voltar para prática', en: 'Back to practice' },
+
+  // ── Practice with your own code ─────────────────────────────────────────
+  navMyCode: { pt: 'Meu código', en: 'My code' },
+  myCodeTitle: { pt: 'Praticar com seu código', en: 'Practice with your code' },
+  myCodeSubtitle: {
+    pt: 'Cole um trecho do seu projeto e digite o código que você escreve no dia a dia. Essas sessões dão XP e contam na sequência, mas não entram no ranking.',
+    en: 'Paste a snippet from your project and type the code you write every day. These sessions earn XP and count for your streak, but never enter the ranking.',
+  },
+  myCodeNamePlaceholder: { pt: 'Nome do trecho', en: 'Snippet name' },
+  myCodePlaceholder: { pt: 'Cole seu código aqui', en: 'Paste your code here' },
+  myCodeSecretWarning: {
+    pt: 'Não cole senhas, tokens ou chaves de API.',
+    en: 'Do not paste passwords, tokens or API keys.',
+  },
+  myCodePractice: { pt: 'Praticar', en: 'Practice' },
+  myCodeSave: { pt: 'Salvar na biblioteca', en: 'Save to library' },
+  myCodeSaveRequiresPlus: { pt: 'Salvar trechos é do Plus', en: 'Saving snippets is a Plus feature' },
+  myCodeLibrary: { pt: 'Sua biblioteca', en: 'Your library' },
+  myCodeLibraryEmpty: { pt: 'Nenhum trecho salvo ainda.', en: 'No saved snippets yet.' },
+  myCodeLibraryUpsell: {
+    pt: 'Com o Plus, você guarda até 50 trechos com nome e linguagem para praticar quando quiser.',
+    en: 'With Plus, keep up to 50 named snippets to practice whenever you want.',
+  },
+  myCodeLibraryLocked: {
+    pt: 'Você tem {count} trechos guardados. Eles continuam aqui.',
+    en: 'You have {count} saved snippets. They are still here.',
+  },
+  myCodeLibraryLockedAction: { pt: 'Assine para continuar de onde parou', en: 'Subscribe to pick up where you left off' },
+  myCodeDelete: { pt: 'Apagar', en: 'Delete' },
+  myCodeDeleteConfirm: { pt: 'Apagar este trecho?', en: 'Delete this snippet?' },
+  myCodePastedName: { pt: 'Trecho colado', en: 'Pasted snippet' },
+  myCodeUnranked: { pt: 'fora do ranking', en: 'not ranked' },
+  myCodeBackToEditor: { pt: 'Voltar ao editor', en: 'Back to editor' },
+  myCodeErrorEmpty: { pt: 'Cole algum código para praticar.', en: 'Paste some code to practice.' },
+  myCodeErrorTooLarge: { pt: 'O trecho passa de 5 KB. Escolha uma parte menor.', en: 'The snippet is over 5 KB. Pick a smaller part.' },
+  myCodeErrorSecret: {
+    pt: 'Parece haver uma chave ou senha no código. Remova antes de continuar.',
+    en: 'This code seems to contain a key or password. Remove it before continuing.',
+  },
+  myCodeErrorNameRequired: { pt: 'Dê um nome ao trecho para salvar.', en: 'Name the snippet to save it.' },
+  myCodeErrorNameTooLong: { pt: 'O nome pode ter até 60 caracteres.', en: 'The name can have up to 60 characters.' },
+  myCodeErrorLimit: { pt: 'Você chegou ao limite de 50 trechos. Apague algum para salvar outro.', en: 'You reached the 50-snippet limit. Delete one to save another.' },
+  myCodeErrorGeneric: { pt: 'Não foi possível salvar agora. Tente de novo.', en: 'Could not save right now. Try again.' },
+
+  // ── Streak protection (Plus) ────────────────────────────────────────────
+  streakFreezeRemaining: {
+    pt: '{remaining} de {limit} congelamentos neste mês',
+    en: '{remaining} of {limit} streak freezes this month',
+  },
+  streakFreezeHint: {
+    pt: 'Se você ficar um dia sem treinar, um congelamento é usado e a sequência não quebra.',
+    en: 'If you skip a day, a freeze is used and your streak stays alive.',
+  },
+  streakFreezeUpsell: {
+    pt: 'Proteja sua sequência com o Plus',
+    en: 'Protect your streak with Plus',
+  },
 }
 
 export function t(key: string, locale: Locale = 'en'): string {

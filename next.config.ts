@@ -7,6 +7,7 @@ const premiumPackageInstalled = fs.existsSync(
   path.join(__dirname, 'node_modules', '@albavxs', 'sharktype-premium', 'package.json')
 )
 const premiumFallbackPath = path.resolve(__dirname, 'lib/server/premium-package-fallback.ts')
+const premiumPlusFallbackPath = path.resolve(__dirname, 'lib/server/premium-plus-fallback.ts')
 
 function getAllowedDevOrigins() {
   const configuredOrigins = process.env.NEXT_ALLOWED_DEV_ORIGINS
@@ -111,6 +112,7 @@ const nextConfig: NextConfig = {
     if (!premiumPackageInstalled) {
       config.resolve.alias = {
         ...config.resolve.alias,
+        [`${PREMIUM_PACKAGE}/plus$`]: premiumPlusFallbackPath,
         [PREMIUM_PACKAGE]: premiumFallbackPath,
       }
     }
@@ -121,6 +123,7 @@ const nextConfig: NextConfig = {
     resolveAlias: premiumPackageInstalled
       ? {}
       : {
+          [`${PREMIUM_PACKAGE}/plus`]: premiumPlusFallbackPath,
           [PREMIUM_PACKAGE]: premiumFallbackPath,
         },
   },

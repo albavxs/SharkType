@@ -10,7 +10,7 @@ import {
   deriveStreakFromActivityTimestamps,
   deriveProgressSummary,
   getLevel,
-  isRankedEligibleLanguage,
+  isRankedEligibleSnippet,
   reconcileStreakOnLogin,
   type SessionInput,
   type SessionOutput,
@@ -23,7 +23,10 @@ import type { ImportedProgressSnapshot, ImportedSessionRecord } from '@/lib/serv
 import { ensureProfileForUser, getOwnProfile } from './auth-profile'
 import { collectProgressUnlocks, reconcileHistoricalUnlocks } from './achievements'
 import { recordFeedEvent } from './feed-store'
+import { isCustomSnippetId } from '@/lib/custom-snippets'
 import { getSafeErrorDetails, logStructuredError } from './safe-logging'
+import { applyStreakFreezesIfEligible, deleteStreakFreezes, listStreakFreezeTimestamps } from './streak-freeze-store'
+import { deriveStreakWithFreezes } from './plus-rules'
 
 type DBClient = SupabaseClient<Database>
 type TypingSessionRow = Database['public']['Tables']['typing_sessions']['Row']
@@ -161,7 +164,7 @@ function buildImportedSessionRows(userId: string, history: SessionRecord[]) {
       duration: record.duration,
       difficulty,
       xp_earned: record.xpEarned,
-      ranked_eligible: record.rankedEligible ?? isRankedEligibleLanguage(record.languageId),
+      ranked_eligible: isRankedEligibleSnippet(record.languageId, record.snippetId) && (record.rankedEligible ?? true),
       ranked_points: record.rankedPoints ?? calculateRankedPoints({
         languageId: record.languageId,
         wpm: record.wpm,
@@ -194,7 +197,8 @@ function buildProgressFromImportedSnapshot(snapshot: ImportedProgressSnapshot): 
       bestAccuracy: 0,
       totalSessions: 0,
     }
-    const isFirstTime = !languageProgress.completedSnippetIds.includes(record.snippetId)
+    const isCustom = isCustomSnippetId(record.snippetId)
+    const isFirstTime = !isCustom && !languageProgress.completedSnippetIds.includes(record.snippetId)
     const xpEarned = calculateXpEarned({
       languageId: record.languageId,
       snippetId: record.snippetId,
@@ -205,7 +209,7 @@ function buildProgressFromImportedSnapshot(snapshot: ImportedProgressSnapshot): 
       duration: record.duration,
       difficulty: record.difficulty,
     }) + (isFirstTime ? 5 : 0)
-    const rankedEligible = isRankedEligibleLanguage(record.languageId)
+    const rankedEligible = isRankedEligibleSnippet(record.languageId, record.snippetId)
     const rankedPoints = rankedEligible
       ? calculateRankedPoints({
           languageId: record.languageId,
@@ -221,8 +225,10 @@ function buildProgressFromImportedSnapshot(snapshot: ImportedProgressSnapshot): 
       languageProgress.completedSnippetIds.push(record.snippetId)
     }
 
-    languageProgress.bestWPM = Math.max(languageProgress.bestWPM, record.wpm)
-    languageProgress.bestAccuracy = Math.max(languageProgress.bestAccuracy, record.accuracy)
+    if (!isCustom) {
+      languageProgress.bestWPM = Math.max(languageProgress.bestWPM, record.wpm)
+      languageProgress.bestAccuracy = Math.max(languageProgress.bestAccuracy, record.accuracy)
+    }
     languageProgress.totalSessions += 1
     progress.languages[record.languageId] = languageProgress
 
@@ -274,12 +280,13 @@ function buildProgressFromSessionRows(
       totalSessions: 0,
     }
 
-    if (!current.completedSnippetIds.includes(row.snippet_id)) {
-      current.completedSnippetIds.push(row.snippet_id)
+    if (!isCustomSnippetId(row.snippet_id)) {
+      if (!current.completedSnippetIds.includes(row.snippet_id)) {
+        current.completedSnippetIds.push(row.snippet_id)
+      }
+      current.bestWPM = Math.max(current.bestWPM, row.wpm)
+      current.bestAccuracy = Math.max(current.bestAccuracy, row.accuracy)
     }
-
-    current.bestWPM = Math.max(current.bestWPM, row.wpm)
-    current.bestAccuracy = Math.max(current.bestAccuracy, row.accuracy)
     current.totalSessions += 1
 
     progress.languages[row.language_id] = current
@@ -483,10 +490,11 @@ export async function getUserProgressSnapshot(
 ): Promise<UserProgress> {
   const progress = createDefaultProgress()
 
-  const [progressResult, languagesResult, sessionsResult] = await Promise.all([
+  const [progressResult, languagesResult, sessionsResult, freezeTimestamps] = await Promise.all([
     supabase.from('user_progress').select('*').eq('user_id', userId).maybeSingle(),
     supabase.from('user_language_progress').select('*').eq('user_id', userId),
     supabase.from('typing_sessions').select('*').eq('user_id', userId).order('created_at', { ascending: false }),
+    listStreakFreezeTimestamps(supabase, userId),
   ])
 
   if (progressResult.error && !isMissingTable(progressResult.error)) throw progressResult.error
@@ -529,13 +537,13 @@ export async function getUserProgressSnapshot(
   }
 
   const derivedStreak = sessionRows.length > 0
-    ? deriveStreakFromActivityTimestamps(sessionRows.map((row) => row.created_at))
+    ? deriveStreakWithFreezes(sessionRows.map((row) => row.created_at), freezeTimestamps)
     : progress.streak
 
   if (sessionRows.length > 0) {
     progress.streak = derivedStreak
   } else if (!progressResult.data || !progress.streak.lastActivityAt) {
-    progress.streak = deriveStreakFromActivityTimestamps(sessionRows.map((row) => row.created_at))
+    progress.streak = deriveStreakWithFreezes(sessionRows.map((row) => row.created_at), freezeTimestamps)
   }
 
   progress.streak = reconcileStreakOnLogin(progress.streak).streak
@@ -573,6 +581,7 @@ export async function getProfileAndProgress(supabase: DBClient, user: { id: stri
     throw new Error('Profile not found for authenticated user.')
   }
 
+  await applyStreakFreezesIfEligible(supabase, user.id)
   const snapshot = await getUserProgressSnapshot(supabase, user.id)
   await reconcileHistoricalUnlocks(supabase, user.id, snapshot)
   const { progress, streakNotification } = await reconcileSnapshotStreak(supabase, user.id, snapshot)
@@ -587,6 +596,7 @@ export async function bootstrapProfileAndProgress(
   ensureUserSocialBackfill(supabase, user.id).catch((error) => {
     logStructuredError('progress.social_backfill_failed', getSafeErrorDetails(error))
   })
+  await applyStreakFreezesIfEligible(supabase, user.id)
   const snapshot = await getUserProgressSnapshot(supabase, user.id)
   reconcileHistoricalUnlocks(supabase, user.id, snapshot).catch((error) => {
     logStructuredError('progress.historical_achievements_failed', getSafeErrorDetails(error))
@@ -686,6 +696,7 @@ export async function saveRemoteSession(
   ensureUserSocialBackfill(supabase, userId).catch((err) => {
     console.error('[saveRemoteSession] social backfill failed (non-fatal):', err)
   })
+  await applyStreakFreezesIfEligible(supabase, userId)
   const current = await getUserProgressSnapshot(supabase, userId)
   const { progress, output } = applySessionToProgress(current, input)
 
@@ -721,13 +732,16 @@ export async function saveRemoteSession(
     const newlyUnlocked = await collectProgressUnlocks(supabase, userId, current, progress)
     output.newlyUnlocked = newlyUnlocked
 
-    // Registra eventos no feed (best-effort)
-    await recordFeedEvent(supabase, userId, 'session', {
-      languageId: input.languageId,
-      wpm: input.wpm,
-      accuracy: input.accuracy,
-      xpEarned: output.xpEarned,
-    })
+    // Registra eventos no feed (best-effort). Sessoes com codigo proprio nao
+    // vao para o feed: o texto e privado e o WPM nao e comparavel.
+    if (!isCustomSnippetId(input.snippetId)) {
+      await recordFeedEvent(supabase, userId, 'session', {
+        languageId: input.languageId,
+        wpm: input.wpm,
+        accuracy: input.accuracy,
+        xpEarned: output.xpEarned,
+      })
+    }
     if (output.leveledUp) {
       await recordFeedEvent(supabase, userId, 'level_up', { level: output.newLevel })
     }
@@ -748,6 +762,8 @@ export async function resetRemoteProgress(supabase: DBClient, userId: string) {
 
     const deleteProgress = await supabase.from('user_progress').delete().eq('user_id', userId)
     if (deleteProgress.error && !isMissingTable(deleteProgress.error)) throw deleteProgress.error
+
+    await deleteStreakFreezes(supabase, userId)
   } catch (err) {
     if (isMissingTable(err)) return
     throw err
@@ -762,7 +778,8 @@ function sortAndRankLeaderboard(entries: LeaderboardEntry[]): LeaderboardEntry[]
     .sort((a, b) =>
       b.score - a.score ||
       b.bestWPM - a.bestWPM ||
-      b.currentStreak - a.currentStreak ||
+      // A sequencia nao desempata: o Plus pode protege-la com congelamentos,
+      // e o ranking precisa ser igual para todos.
       b.totalSessions - a.totalSessions
     )
     .slice(0, 1000)
@@ -814,7 +831,6 @@ export async function listLeaderboard(supabase: DBClient): Promise<LeaderboardEn
     .select('user_id, username, display_name, avatar_url, total_xp, best_wpm, avg_wpm, current_streak, total_sessions, level, score, ranked_sessions')
     .order('score', { ascending: false })
     .order('best_wpm', { ascending: false })
-    .order('current_streak', { ascending: false })
     .order('total_sessions', { ascending: false })
     .limit(1000)
 
@@ -828,8 +844,7 @@ export async function listLeaderboard(supabase: DBClient): Promise<LeaderboardEn
       .select('user_id, username, display_name, avatar_url, total_xp, best_wpm, current_streak, total_sessions, ranked_score, ranked_sessions')
       .order('ranked_score', { ascending: false })
       .order('best_wpm', { ascending: false })
-      .order('current_streak', { ascending: false })
-      .order('total_sessions', { ascending: false })
+        .order('total_sessions', { ascending: false })
       .limit(1000)
 
     if (!globalLeaderboardRes.error && globalLeaderboardRes.data) {

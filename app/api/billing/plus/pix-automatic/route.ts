@@ -6,10 +6,10 @@ import { getUserAccess } from '@/lib/server/access-control'
 import { sharedRateLimit } from '@/lib/server/rate-limit'
 import {
   createAsaasPixAutomaticAuthorization,
-  getPlusPlan,
-  isPlusPlanKey,
+  isPixAutomaticEnabled,
+  resolveCheckoutPlan,
   upsertAsaasCustomer,
-  type PlusPlanKey,
+  type CheckoutPlan,
 } from '@/lib/server/asaas'
 
 function normalizeCpfCnpj(value: unknown): string | null {
@@ -18,15 +18,18 @@ function normalizeCpfCnpj(value: unknown): string | null {
   return digits.length === 11 || digits.length === 14 ? digits : null
 }
 
-async function readInput(request: Request): Promise<{ plan: PlusPlanKey; cpfCnpj: string } | null> {
+async function readInput(request: Request): Promise<{ requested: unknown; cpfCnpj: string } | null> {
   const body = await request.json().catch(() => ({})) as { plan?: unknown; cpfCnpj?: unknown }
-  const plan = body.plan == null ? 'monthly' : isPlusPlanKey(body.plan) ? body.plan : null
   const cpfCnpj = normalizeCpfCnpj(body.cpfCnpj)
-  if (!plan || !cpfCnpj) return null
-  return { plan, cpfCnpj }
+  if (!cpfCnpj) return null
+  return { requested: body.plan, cpfCnpj }
 }
 
 export async function POST(request: Request) {
+  if (!isPixAutomaticEnabled()) {
+    return NextResponse.json({ error: 'O Pix Automático ainda não está disponível.' }, { status: 404 })
+  }
+
   const supabase = await createClient()
   const {
     data: { user },
@@ -43,9 +46,16 @@ export async function POST(request: Request) {
   }
 
   const input = await readInput(request)
-  if (!input) {
+  const resolved = input ? resolveCheckoutPlan({ requested: input.requested, userId: user.id, channel: 'pix_automatic' }) : null
+  if (!input || !resolved || ('error' in resolved && resolved.error === 'invalid')) {
     return NextResponse.json({ error: 'Informe um plano válido e um CPF/CNPJ válido.' }, { status: 400 })
   }
+  if ('error' in resolved) {
+    return resolved.error === 'salesPaused'
+      ? NextResponse.json({ error: 'As assinaturas do Plus estão pausadas no momento.' }, { status: 403 })
+      : NextResponse.json({ error: 'O Pix Automático ainda não está disponível.' }, { status: 404 })
+  }
+  const plan: CheckoutPlan = resolved.plan
 
   try {
     const access = await getUserAccess(supabase, user)
@@ -53,7 +63,6 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: 'Plus access is already active.' }, { status: 409 })
     }
 
-    const plan = getPlusPlan(input.plan)
     const profileResult = await supabase
       .from('profiles')
       .select('username, display_name')

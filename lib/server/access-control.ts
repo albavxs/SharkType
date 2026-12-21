@@ -3,6 +3,7 @@ import 'server-only'
 import type { SupabaseClient, User } from '@supabase/supabase-js'
 import type { Database } from '@/lib/supabase/database'
 import { createAdminClient } from '@/lib/supabase/admin'
+import { entitlementGrantsPlus, PLUS_GRANTING_STATUSES } from './plus-rules'
 
 export type PlanId = 'free' | 'plus'
 export type AccessRole = 'user' | 'super_admin'
@@ -28,7 +29,7 @@ export const anonymousAccess: UserAccess = {
   isSuperAdmin: false,
 }
 
-export async function getUserAccess(_supabase: DBClient, user: User | null): Promise<UserAccess> {
+export async function getUserAccess(_supabase: DBClient, user: Pick<User, 'id'> | null): Promise<UserAccess> {
   if (!user) return anonymousAccess
 
   const db = createAdminClient()
@@ -55,15 +56,12 @@ export async function getUserAccess(_supabase: DBClient, user: User | null): Pro
 
   if (profile) sources.push('profile')
 
-  const { data: entitlement, error: entitlementError } = await db
+  const { data: entitlements, error: entitlementError } = await db
     .from('user_entitlements')
     .select('status, source, expires_at')
     .eq('user_id', user.id)
     .eq('plan_id', 'plus')
-    .in('status', ['active', 'manual_grant'])
-    .order('updated_at', { ascending: false })
-    .limit(1)
-    .maybeSingle()
+    .in('status', [...PLUS_GRANTING_STATUSES])
 
   if (entitlementError) {
     if (entitlementError.code === '42P01' || entitlementError.code === 'PGRST205') {
@@ -73,11 +71,9 @@ export async function getUserAccess(_supabase: DBClient, user: User | null): Pro
     }
   }
 
-  const entitlementNotExpired = entitlement
-    ? !entitlement.expires_at || new Date(entitlement.expires_at).getTime() > Date.now()
-    : false
+  const entitlement = (entitlements ?? []).find((row) => entitlementGrantsPlus(row, Date.now()))
 
-  if (entitlement && entitlementNotExpired) {
+  if (entitlement) {
     const source: AccessSource = entitlement.source === 'manual_grant' ? 'manual_grant' : 'subscription'
     return {
       plan: 'plus',
