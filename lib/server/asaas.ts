@@ -62,8 +62,7 @@ type PrivateBillingRuntime = {
     key: PlusPlanKey
     cycle: AsaasSubscriptionCycle
     months: number
-    envName: string
-    fallbackEnvName?: string
+    price: number
     itemName: string
     itemDescription: string
     amount: number
@@ -87,6 +86,32 @@ type PrivateBillingRuntime = {
     sandbox: boolean
   }>
   getWebhookToken: () => string
+  isPixAutomaticEnabled: () => boolean
+  isPlusSalesEnabled: () => boolean
+  resolveCheckoutPlan: (input: {
+    requested: unknown
+    userId: string | null | undefined
+    channel?: 'card' | 'pix_automatic'
+  }) => { plan: CheckoutPlan } | { error: 'invalid' | 'salesPaused' | 'unavailable' }
+  getPlusOffer: (userId: string | null | undefined) => PlusOffer
+}
+
+// A plan a checkout may buy: one of the real plans, or the private test plan.
+export interface CheckoutPlan {
+  key: string
+  cycle: AsaasSubscriptionCycle
+  months: number
+  amount: number
+  itemName: string
+  itemDescription: string
+}
+
+export interface PlusOffer {
+  plans: PublicPlusPlan[]
+  checkoutEnabled: boolean
+  salesEnabled: boolean
+  pixAutomaticEnabled: boolean
+  testPlan: { key: string; price: number } | null
 }
 
 const billing = privateBillingModule as unknown as PrivateBillingRuntime
@@ -101,6 +126,12 @@ export const createAsaasRecurringCheckout = billing.createAsaasRecurringCheckout
 export const upsertAsaasCustomer = billing.upsertAsaasCustomer
 export const createAsaasPixAutomaticAuthorization = billing.createAsaasPixAutomaticAuthorization
 export const getWebhookToken = billing.getWebhookToken
+
+// Sales pause, Pix Automático flag, test plan and who may buy it are private rules.
+export const isPixAutomaticEnabled = billing.isPixAutomaticEnabled
+export const isPlusSalesEnabled = billing.isPlusSalesEnabled
+export const resolveCheckoutPlan = billing.resolveCheckoutPlan
+export const getPlusOffer = billing.getPlusOffer
 
 export function getPlusPrice(): number {
   return getPlusPlan('monthly').amount

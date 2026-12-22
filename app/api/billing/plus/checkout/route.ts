@@ -7,9 +7,7 @@ import { sharedRateLimit } from '@/lib/server/rate-limit'
 import {
   createAsaasRecurringCheckout,
   getAsaasConfig,
-  getPlusPlan,
-  isPlusPlanKey,
-  type PlusPlanKey,
+  resolveCheckoutPlan,
 } from '@/lib/server/asaas'
 
 const CHECKOUT_REUSE_WINDOW_MS = 15 * 60_000
@@ -20,10 +18,9 @@ function getCallbackBaseUrl(request: Request): string {
   return new URL(request.url).origin
 }
 
-async function readRequestedPlan(request: Request): Promise<PlusPlanKey | null> {
+async function readRequestedPlan(request: Request): Promise<unknown> {
   const body = await request.json().catch(() => ({})) as { plan?: unknown }
-  if (body.plan == null) return 'monthly'
-  return isPlusPlanKey(body.plan) ? body.plan : null
+  return body.plan
 }
 
 export async function POST(request: Request) {
@@ -42,9 +39,11 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: 'Too many checkout attempts. Try again shortly.' }, { status: 429 })
   }
 
-  const requestedPlan = await readRequestedPlan(request)
-  if (!requestedPlan) {
-    return NextResponse.json({ error: 'Invalid Plus plan.' }, { status: 400 })
+  const resolved = resolveCheckoutPlan({ requested: await readRequestedPlan(request), userId: user.id })
+  if ('error' in resolved) {
+    return resolved.error === 'salesPaused'
+      ? NextResponse.json({ error: 'As assinaturas do Plus estão pausadas no momento.' }, { status: 403 })
+      : NextResponse.json({ error: 'Invalid Plus plan.' }, { status: 400 })
   }
 
   try {
@@ -61,7 +60,7 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: 'Plus access is already active.' }, { status: 409 })
     }
 
-    const plan = getPlusPlan(requestedPlan)
+    const plan = resolved.plan
     const admin = createAdminClient()
     const recentThreshold = new Date(Date.now() - CHECKOUT_REUSE_WINDOW_MS).toISOString()
     const prefix = `sharktype:plus:${plan.key}:`

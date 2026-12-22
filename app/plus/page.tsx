@@ -24,17 +24,20 @@ type OfferPlan = {
 type OfferPayload = {
   plans: OfferPlan[]
   checkoutEnabled: boolean
+  salesEnabled?: boolean
+  pixAutomaticEnabled?: boolean
+  testPlan?: { key: 'test'; price: number } | null
 }
 
 const planOrder: PlanKey[] = ['monthly', 'quarterly', 'semiannual', 'annual']
 
 export default function PlusPage() {
   const router = useRouter()
-  const { user, profile } = useAuth()
-  const { isPlus, isLoading: accessLoading } = useUserAccess()
+  const { user } = useAuth()
+  const { isPlus, isSuperAdmin, isLoading: accessLoading } = useUserAccess()
   const { locale } = useLocale()
   const [error, setError] = useState<string | null>(null)
-  const [pendingPlan, setPendingPlan] = useState<PlanKey | 'sandbox' | null>(null)
+  const [pendingPlan, setPendingPlan] = useState<PlanKey | 'test' | 'sandbox' | null>(null)
   const [offer, setOffer] = useState<OfferPayload | null>(null)
   const [selectedPlan, setSelectedPlan] = useState<PlanKey>('monthly')
 
@@ -53,7 +56,7 @@ export default function PlusPage() {
         if (active) setOffer(payload)
       })
       .catch(() => {
-        if (active) setOffer({ plans: [], checkoutEnabled: false })
+        if (active) setOffer({ plans: [], checkoutEnabled: false, pixAutomaticEnabled: false })
       })
 
     return () => {
@@ -74,7 +77,7 @@ export default function PlusPage() {
   }, [offer])
 
   const currentPlan = plans.find((plan) => plan.key === selectedPlan) ?? plans[0]
-  const isSuperAdmin = profile?.isSuperUser === true
+  const salesEnabled = offer?.salesEnabled === true
 
   function planLabel(key: PlanKey) {
     if (locale === 'pt') {
@@ -90,7 +93,7 @@ export default function PlusPage() {
     }).format(value)
   }
 
-  async function openCommercialCheckout(plan: PlanKey) {
+  async function openCommercialCheckout(plan: PlanKey | 'test') {
     if (!user) {
       router.push('/login')
       return
@@ -207,7 +210,7 @@ export default function PlusPage() {
               <p className="text-xs font-semibold uppercase tracking-[0.2em]" style={{ color: 'var(--main)' }}>{locale === 'pt' ? 'Escolha seu ciclo' : 'Choose your billing cycle'}</p>
               <h2 className="mt-2 text-2xl font-bold">{locale === 'pt' ? 'Um Plus, quatro opções.' : 'One Plus, four options.'}</h2>
             </div>
-            {!offer?.checkoutEnabled ? <span className="text-xs" style={{ color: 'var(--sub)' }}>{locale === 'pt' ? 'Checkout comercial ainda em homologação.' : 'Commercial checkout is still in validation.'}</span> : null}
+            {!offer?.checkoutEnabled ? <span className="text-xs" style={{ color: 'var(--sub)' }}>{locale === 'pt' ? 'Checkout comercial ainda em homologação.' : 'Commercial checkout is still in validation.'}</span> : !salesEnabled ? <span className="text-xs" style={{ color: 'var(--sub)' }}>{locale === 'pt' ? 'Assinaturas abrem em breve.' : 'Subscriptions open soon.'}</span> : null}
           </div>
 
           <div className="mt-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
@@ -232,49 +235,75 @@ export default function PlusPage() {
             })}
           </div>
 
-          <div className="mt-6 grid gap-3 sm:grid-cols-2">
+          <div className={`mt-6 grid gap-3 ${offer?.pixAutomaticEnabled ? 'sm:grid-cols-2' : ''}`}>
             <button
               type="button"
               onClick={() => void openCommercialCheckout(selectedPlan)}
-              disabled={Boolean(pendingPlan) || !offer?.checkoutEnabled || !currentPlan?.configured}
+              disabled={Boolean(pendingPlan) || !offer?.checkoutEnabled || !salesEnabled || !currentPlan?.configured}
               className="w-full rounded-xl px-5 py-3.5 text-sm font-semibold transition-all enabled:cursor-pointer enabled:hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-45"
               style={{ backgroundColor: 'var(--main)', color: 'var(--bg)' }}
             >
               {pendingPlan === selectedPlan
                 ? t('authWorking', locale)
-                : !offer?.checkoutEnabled
+                : !offer?.checkoutEnabled || !salesEnabled
                   ? locale === 'pt' ? 'Cartão em breve' : 'Card coming soon'
                   : !currentPlan?.configured
                     ? locale === 'pt' ? 'Preço em definição' : 'Price coming soon'
                     : locale === 'pt' ? `Assinar com cartão · ${planLabel(selectedPlan)}` : `Subscribe with card · ${planLabel(selectedPlan)}`}
             </button>
 
-            <button
-              type="button"
-              onClick={() => {
-                if (!user) router.push('/login')
-                else router.push(`/plus/pix-automatic?plan=${selectedPlan}`)
-              }}
-              disabled={!currentPlan?.configured}
-              className="w-full rounded-xl border px-5 py-3.5 text-sm font-semibold transition-all enabled:cursor-pointer enabled:hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-45"
-              style={{ borderColor: 'color-mix(in srgb, var(--main) 40%, transparent)', color: 'var(--main)', backgroundColor: 'color-mix(in srgb, var(--main) 8%, transparent)' }}
-            >
-              {currentPlan?.configured
-                ? locale === 'pt' ? `Pix Automático · ${planLabel(selectedPlan)}` : `Automatic Pix · ${planLabel(selectedPlan)}`
-                : locale === 'pt' ? 'Preço em definição' : 'Price coming soon'}
-            </button>
+            {offer?.pixAutomaticEnabled ? (
+              <button
+                type="button"
+                onClick={() => {
+                  if (!user) router.push('/login')
+                  else router.push(`/plus/pix-automatic?plan=${selectedPlan}`)
+                }}
+                disabled={!salesEnabled || !currentPlan?.configured}
+                className="w-full rounded-xl border px-5 py-3.5 text-sm font-semibold transition-all enabled:cursor-pointer enabled:hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-45"
+                style={{ borderColor: 'color-mix(in srgb, var(--main) 40%, transparent)', color: 'var(--main)', backgroundColor: 'color-mix(in srgb, var(--main) 8%, transparent)' }}
+              >
+                {!salesEnabled
+                  ? locale === 'pt' ? 'Pix Automático em breve' : 'Automatic Pix coming soon'
+                  : currentPlan?.configured
+                  ? locale === 'pt' ? `Pix Automático · ${planLabel(selectedPlan)}` : `Automatic Pix · ${planLabel(selectedPlan)}`
+                  : locale === 'pt' ? 'Preço em definição' : 'Price coming soon'}
+              </button>
+            ) : null}
           </div>
 
-          <p className="mt-3 text-xs leading-5" style={{ color: 'var(--sub)' }}>
-            {locale === 'pt'
-              ? 'No Pix Automático, você autoriza uma vez e o Asaas realiza as próximas cobranças recorrentes automaticamente.'
-              : 'With Automatic Pix, you authorize once and Asaas handles future recurring charges automatically.'}
-          </p>
+          {offer?.pixAutomaticEnabled ? (
+            <p className="mt-3 text-xs leading-5" style={{ color: 'var(--sub)' }}>
+              {locale === 'pt'
+                ? 'No Pix Automático, você autoriza uma vez e o Asaas realiza as próximas cobranças recorrentes automaticamente.'
+                : 'With Automatic Pix, you authorize once and Asaas handles future recurring charges automatically.'}
+            </p>
+          ) : null}
 
           {error ? <p className="mt-4 text-sm" style={{ color: 'var(--error)' }}>{error}</p> : null}
         </section>
 
-        {isSuperAdmin ? (
+        {offer?.testPlan ? (
+          <section className="rounded-2xl border p-5" style={{ borderColor: 'color-mix(in srgb, var(--main) 30%, transparent)', backgroundColor: 'var(--sub-alt)' }}>
+            <p className="text-xs font-semibold uppercase tracking-[0.18em]" style={{ color: 'var(--main)' }}>{locale === 'pt' ? 'Plano Teste' : 'Test plan'}</p>
+            <p className="mt-2 text-xs leading-5" style={{ color: 'var(--sub)' }}>
+              {locale === 'pt'
+                ? `Assinatura mensal real de ${formatPrice(offer.testPlan.price)} no cartão, que passa pelo fluxo inteiro: checkout, webhook e liberação do Plus. Depois do teste, cancele a assinatura e estorne a cobrança no Asaas.`
+                : `A real monthly card subscription of ${formatPrice(offer.testPlan.price)} that runs the whole flow: checkout, webhook and Plus grant. After the test, cancel the subscription and refund the charge in Asaas.`}
+            </p>
+            <button
+              type="button"
+              onClick={() => void openCommercialCheckout('test')}
+              disabled={Boolean(pendingPlan) || !offer?.checkoutEnabled}
+              className="mt-4 rounded-lg px-4 py-2 text-xs font-semibold transition-all enabled:cursor-pointer enabled:hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-50"
+              style={{ backgroundColor: 'var(--main)', color: 'var(--bg)' }}
+            >
+              {pendingPlan === 'test' ? t('authWorking', locale) : locale === 'pt' ? `Assinar Plano Teste — ${formatPrice(offer.testPlan.price)}` : `Subscribe to test plan — ${formatPrice(offer.testPlan.price)}`}
+            </button>
+          </section>
+        ) : null}
+
+        {isSuperAdmin && !offer?.checkoutEnabled ? (
           <section className="rounded-2xl border p-5" style={{ borderColor: 'color-mix(in srgb, var(--sub) 16%, transparent)', backgroundColor: 'var(--sub-alt)' }}>
             <p className="text-xs font-semibold uppercase tracking-[0.18em]" style={{ color: 'var(--sub)' }}>Developer · Asaas Sandbox</p>
             <p className="mt-2 text-xs leading-5" style={{ color: 'var(--sub)' }}>{locale === 'pt' ? 'Cria uma assinatura recorrente de teste de R$ 1,00. Esse fluxo valida checkout e webhook, mas nunca concede Plus.' : 'Creates a R$1.00 recurring test subscription. It validates checkout and webhooks but never grants Plus.'}</p>

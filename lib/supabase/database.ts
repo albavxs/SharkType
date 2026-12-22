@@ -482,6 +482,54 @@ export interface Database {
         }
         Relationships: []
       }
+      streak_freezes: {
+        Row: {
+          id: string
+          user_id: string
+          covered_at: string
+          month: string
+          created_at: string
+        }
+        Insert: {
+          id?: string
+          user_id: string
+          covered_at: string
+          month: string
+          created_at?: string
+        }
+        Update: {
+          covered_at?: string
+          month?: string
+        }
+        Relationships: []
+      }
+      user_snippets: {
+        Row: {
+          id: string
+          user_id: string
+          name: string
+          language_id: string
+          code: string
+          created_at: string
+          updated_at: string
+        }
+        Insert: {
+          id?: string
+          user_id: string
+          name: string
+          language_id: string
+          code: string
+          created_at?: string
+          updated_at?: string
+        }
+        Update: {
+          name?: string
+          language_id?: string
+          code?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
     }
     Views: {
       global_leaderboard: {

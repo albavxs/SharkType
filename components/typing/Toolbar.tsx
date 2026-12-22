@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react'
 import { LanguageMeta, Difficulty, PracticeWall } from '@/lib/types'
-import { BookIcon, HelpIcon, SlidersIcon, TrophyIcon, FlameIcon, ClockIcon, LogOutIcon, ChartIcon, MailIcon, ShieldIcon } from '@/components/icons'
+import { BookIcon, HelpIcon, SlidersIcon, TrophyIcon, FlameIcon, ClockIcon, LogOutIcon, ChartIcon, MailIcon, ShieldIcon, FileTextIcon } from '@/components/icons'
 import Link from 'next/link'
 import { t, Locale } from '@/lib/i18n'
 import { formatTime } from '@/lib/utils'
@@ -145,6 +145,9 @@ export default function Toolbar({
                 </Link>
                 <Link href="/leaderboard" className={menuItemClass + ' md:hidden'} onClick={() => setMoreOpen(false)}>
                   <TrophyIcon size={17} />{t('navRanking', locale)}
+                </Link>
+                <Link href="/my-code" className={menuItemClass} onClick={() => setMoreOpen(false)}>
+                  <FileTextIcon size={17} />{t('navMyCode', locale)}
                 </Link>
                 <Link href="/feed" className={menuItemClass} onClick={() => setMoreOpen(false)}>
                   <ChartIcon size={17} />{t('navFeed', locale)}
