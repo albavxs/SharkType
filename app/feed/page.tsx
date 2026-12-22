@@ -5,6 +5,7 @@ import Link from 'next/link'
 import { useSearchParams } from 'next/navigation'
 import { ArrowLeftIcon } from '@/components/icons'
 import { useAuth } from '@/hooks/useAuth'
+import { useUserAccess } from '@/hooks/useUserAccess'
 import { useLocale } from '@/hooks/useLocale'
 import { useIsMobile } from '@/hooks/useMediaQuery'
 import { t } from '@/lib/i18n'
@@ -23,7 +24,8 @@ export default function FeedPage() {
 }
 
 function FeedPageInner() {
-  const { user, profile, isLoading } = useAuth()
+  const { user, isLoading } = useAuth()
+  const { isSuperAdmin } = useUserAccess()
   const { locale } = useLocale()
   const isMobile = useIsMobile()
   const searchParams = useSearchParams()
@@ -113,7 +115,7 @@ function FeedPageInner() {
                 </div>
               </div>
 
-              {profile?.isSuperUser ? (
+              {isSuperAdmin ? (
                 <ManualPostComposer locale={locale} onCreated={handleManualPostCreated} />
               ) : null}
 

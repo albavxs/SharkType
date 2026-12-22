@@ -12,7 +12,6 @@ export interface Database {
           bio: string | null
           provider: string | null
           email_verified: boolean
-          is_super_user: boolean
           local_imported_at: string | null
           onboarding_completed: boolean
           intro_tour_version_seen: number | null
@@ -29,7 +28,6 @@ export interface Database {
           bio?: string | null
           provider?: string | null
           email_verified?: boolean
-          is_super_user?: boolean
           local_imported_at?: string | null
           onboarding_completed?: boolean
           intro_tour_version_seen?: number | null
@@ -43,7 +41,6 @@ export interface Database {
           bio?: string | null
           provider?: string | null
           email_verified?: boolean
-          is_super_user?: boolean
           local_imported_at?: string | null
           onboarding_completed?: boolean
           intro_tour_version_seen?: number | null
@@ -380,6 +377,43 @@ export interface Database {
           next_due_date?: string | null
           sandbox?: boolean
           updated_at?: string
+        }
+        Relationships: []
+      }
+      account_access_grants: {
+        Row: {
+          user_id: string
+          access: 'super_admin' | 'plus_test_plan'
+          granted_by: string | null
+          note: string | null
+          created_at: string
+        }
+        Insert: {
+          user_id: string
+          access: 'super_admin' | 'plus_test_plan'
+          granted_by?: string | null
+          note?: string | null
+          created_at?: string
+        }
+        Update: {
+          granted_by?: string | null
+          note?: string | null
+        }
+        Relationships: []
+      }
+      reserved_usernames: {
+        Row: {
+          username: string
+          note: string | null
+          created_at: string
+        }
+        Insert: {
+          username: string
+          note?: string | null
+          created_at?: string
+        }
+        Update: {
+          note?: string | null
         }
         Relationships: []
       }

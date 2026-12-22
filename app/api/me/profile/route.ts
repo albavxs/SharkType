@@ -4,7 +4,8 @@ import { createAdminClient } from '@/lib/supabase/admin'
 import { getSupabaseEnv, getSupabaseEnvErrorPayload } from '@/lib/supabase/env'
 import { ensureProfileForUser, updateProfileIdentity } from '@/lib/server/auth-profile'
 import { ensureUserSocialBackfill } from '@/lib/server/progress-store'
-import { isReservedUsername, isValidUsername, sanitizeUsername } from '@/lib/usernames'
+import { isValidUsername, sanitizeUsername } from '@/lib/usernames'
+import { isUsernameReserved } from '@/lib/server/reserved-usernames'
 
 const MAX_BIO_LENGTH = 256
 
@@ -89,12 +90,9 @@ export async function PATCH(request: Request) {
   try {
     const currentProfile = await ensureProfileForUser(supabase, user)
 
-    // sharkcoder remains the real super-user account, but reserved names cannot
-    // be claimed by another account or swapped onto a different profile.
-    if (
-      isReservedUsername(username) &&
-      (!currentProfile.isSuperUser || currentProfile.username !== username)
-    ) {
+    // A reserved name stays with the account that already holds it, but cannot be
+    // claimed by another account or swapped onto a different profile.
+    if (currentProfile.username !== username && await isUsernameReserved(username)) {
       return NextResponse.json({ error: 'This username is reserved.' }, { status: 409 })
     }
 

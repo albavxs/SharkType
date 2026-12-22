@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
-import { useAuth } from '@/hooks/useAuth'
+import { useUserAccess } from '@/hooks/useUserAccess'
 import { useLocale } from '@/hooks/useLocale'
 import { t } from '@/lib/i18n'
 
@@ -33,7 +33,7 @@ type PremiumHealthPayload = {
 
 export default function PremiumAdminPage() {
   const router = useRouter()
-  const { profile, isLoading } = useAuth()
+  const { isSuperAdmin, isLoading } = useUserAccess()
   const { locale } = useLocale()
   const [status, setStatus] = useState<PremiumHealthPayload | null>(null)
   const [error, setError] = useState<string | null>(null)
@@ -56,12 +56,12 @@ export default function PremiumAdminPage() {
 
   useEffect(() => {
     if (isLoading) return
-    if (!profile?.isSuperUser) {
+    if (!isSuperAdmin) {
       router.replace('/home')
       return
     }
     void loadHealth()
-  }, [isLoading, profile?.isSuperUser, router])
+  }, [isLoading, isSuperAdmin, router])
 
   if (isLoading) {
     return <main className="min-h-screen p-6" style={{ color: 'var(--sub)' }}>{t('loading', locale)}</main>

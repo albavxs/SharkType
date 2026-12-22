@@ -194,8 +194,9 @@ assert(
   'Plus business rules must remain delegated to the private package',
 )
 
-// Plus business rules and account allowlists live only in the private package. This repo
-// is public: these names must never be defined here again.
+// Plus business rules live only in the private package, and who has special access (super
+// admin, test plan) lives only in the database. This repo is public: these names must never
+// be defined here again.
 const privateRuleDefinitions = [
   // A definition with its own value; re-exports from the private module (`= plus.X`) are fine.
   /\b(?:const|let|var)\s+(?:PLUS_GRANTING_STATUSES|STREAK_FREEZES_PER_MONTH|ALWAYS_MASTERY_CONCEPTS|MAX_SAVED_SNIPPETS|PLUS_TEST_PLAN_USER_IDS|PLUS_TEST_PLAN|planStreakFreezes|isTrackMasteryEligible|entitlementGrantsPlus)\b(?:\s*:[^=]+)?\s*=(?!\s*(?:plus|billing)\.)/,
@@ -217,6 +218,42 @@ for (const file of privateRuleFiles) {
   }
   if (!file.startsWith('scripts')) {
     assert(!accountIdPattern.test(source), `account ids must not be hard-coded in the public repo: ${file}`)
+  }
+}
+
+// Special access is decided only by rows in account_access_grants / reserved_usernames,
+// which browsers can neither read nor write.
+const accessGrants = await text('supabase/migrations/202612220001_account_access_grants.sql')
+for (const table of ['account_access_grants', 'reserved_usernames']) {
+  assert(
+    accessGrants.includes(`revoke all on public.${table} from public, anon, authenticated;`),
+    `${table} must never be reachable by browsers`,
+  )
+  assert(
+    !new RegExp(`grant[^;]*on public\\.${table} to[^;]*(?:anon|authenticated)`, 'i').test(accessGrants),
+    `${table} must not be granted to anon/authenticated`,
+  )
+  assert(
+    !new RegExp(`create policy[^;]*on public\\.${table}`, 'i').test(accessGrants),
+    `${table} must not get RLS policies that open it to clients`,
+  )
+}
+
+for (const file of await walk('supabase/migrations')) {
+  assert(!accountIdPattern.test(await text(file)), `account ids must not be hard-coded in migrations: ${file}`)
+}
+
+// Access must never hinge on who an account is by name, e-mail or the legacy profile flag.
+const identityAccessPatterns = [
+  [/(?<!typeof\s+[\w.]*)\busername\s*(?:===?|!==?)\s*['"`]/, 'compare a username with a literal'],
+  [/\.eq\(\s*['"](?:username|email)['"]\s*,\s*['"`]/, 'query a fixed username or e-mail'],
+  [/(?<!typeof\s+[\w.]*)\bemail\s*(?:===?|!==?)\s*['"`][^'"`]*@/, 'compare an e-mail with a literal'],
+  [/\bis_super_user\b|\bisSuperUser\b/, 'read the deprecated is_super_user flag (use account_access_grants)'],
+]
+for (const file of privateRuleFiles.filter((name) => !name.startsWith('scripts'))) {
+  const source = await text(file)
+  for (const [pattern, description] of identityAccessPatterns) {
+    assert(!pattern.test(source), `code must not ${description}: ${file}`)
   }
 }
 

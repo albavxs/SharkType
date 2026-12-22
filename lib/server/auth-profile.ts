@@ -4,7 +4,8 @@ import type { User, SupabaseClient } from '@supabase/supabase-js'
 import type { AuthProfile } from '@/lib/auth-types'
 import type { Database } from '@/lib/supabase/database'
 import { createAdminClient } from '@/lib/supabase/admin'
-import { buildUsernameCandidate, isReservedUsername, sanitizeUsername } from '@/lib/usernames'
+import { buildUsernameCandidate, sanitizeUsername } from '@/lib/usernames'
+import { isUsernameReserved } from '@/lib/server/reserved-usernames'
 
 type DBClient = SupabaseClient<Database>
 
@@ -70,7 +71,6 @@ function mapProfile(row: Database['public']['Tables']['profiles']['Row']): AuthP
     bio: row.bio,
     provider: row.provider,
     emailVerified: row.email_verified,
-    isSuperUser: row.is_super_user,
     localImportedAt: row.local_imported_at,
     onboardingCompleted: row.onboarding_completed,
     introTourVersionSeen: normalizeIntroTourVersionSeen(row.intro_tour_version_seen),
@@ -135,12 +135,12 @@ export async function ensureProfileForUser(supabase: DBClient, user: User): Prom
   }
 
   const requested = inferRequestedUsername(user)
-  const desired = isReservedUsername(requested) ? `${requested}_user`.slice(0, 20) : requested
+  const desired = await isUsernameReserved(requested) ? `${requested}_user`.slice(0, 20) : requested
   let lastError: Error | null = null
 
   for (let attempt = 0; attempt < 25; attempt++) {
     const username = buildUsernameCandidate(desired, attempt)
-    if (isReservedUsername(username)) continue
+    if (await isUsernameReserved(username)) continue
 
     const { data, error } = await db
       .from('profiles')

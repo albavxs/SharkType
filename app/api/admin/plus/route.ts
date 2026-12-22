@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server'
 import { createClient } from '@/lib/supabase/server'
 import { createAdminClient } from '@/lib/supabase/admin'
-import { requireSuperAdmin } from '@/lib/server/access-control'
+import { hasAccountGrant, requireSuperAdmin } from '@/lib/server/access-control'
 
 function isAdminConfigError(error: unknown) {
   return error instanceof Error && error.message === 'Supabase admin credentials are not configured.'
@@ -49,7 +49,7 @@ export async function GET() {
     if (userIds.length > 0) {
       const { data: profiles, error: profilesError } = await admin
         .from('profiles')
-        .select('id,username,display_name,is_super_user')
+        .select('id,username,display_name')
         .in('id', userIds)
       if (profilesError) throw profilesError
       for (const profile of profiles ?? []) profilesById.set(profile.id, profile)
@@ -91,13 +91,13 @@ export async function POST(request: Request) {
     const admin = createAdminClient() as any
     const { data: target, error: targetError } = await admin
       .from('profiles')
-      .select('id,username,display_name,is_super_user')
+      .select('id,username,display_name')
       .eq('username', username)
       .maybeSingle()
     if (targetError) throw targetError
     if (!target) return NextResponse.json({ error: 'User not found.' }, { status: 404 })
 
-    if (target.is_super_user) {
+    if (await hasAccountGrant(target.id, 'super_admin')) {
       return NextResponse.json(
         { error: 'Super admins already have intrinsic Plus access and do not need a manual grant.' },
         { status: 409 },
