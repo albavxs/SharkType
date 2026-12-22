@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
-import { useAuth } from '@/hooks/useAuth'
+import { useUserAccess } from '@/hooks/useUserAccess'
 import { useLocale } from '@/hooks/useLocale'
 import { t } from '@/lib/i18n'
 
@@ -16,7 +16,6 @@ interface EntitlementRow {
   profile?: {
     username?: string
     display_name?: string | null
-    is_super_user?: boolean
   } | null
 }
 
@@ -36,7 +35,7 @@ function toAdminError(payload: ApiErrorPayload, locale: string) {
 
 export default function PlusAdminPage() {
   const router = useRouter()
-  const { profile, isLoading } = useAuth()
+  const { isSuperAdmin, isLoading } = useUserAccess()
   const { locale } = useLocale()
   const [rows, setRows] = useState<EntitlementRow[]>([])
   const [username, setUsername] = useState('')
@@ -54,12 +53,12 @@ export default function PlusAdminPage() {
 
   useEffect(() => {
     if (isLoading) return
-    if (!profile?.isSuperUser) {
+    if (!isSuperAdmin) {
       router.replace('/home')
       return
     }
     void loadRows().catch((loadError) => setError(loadError instanceof Error ? loadError.message : 'Could not load Plus users.'))
-  }, [isLoading, profile?.isSuperUser, router, locale])
+  }, [isLoading, isSuperAdmin, router, locale])
 
   async function submit(action: 'grant' | 'revoke', targetUsername = username) {
     setPending(true)

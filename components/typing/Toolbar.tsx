@@ -11,6 +11,7 @@ import LanguageDropdown from './LanguageDropdown'
 import DifficultySelector from './DifficultySelector'
 import PracticePlusWall from './PracticePlusWall'
 import { useAuth } from '@/hooks/useAuth'
+import { useUserAccess } from '@/hooks/useUserAccess'
 import CommunityTicker from './CommunityTicker'
 
 interface ToolbarProps {
@@ -39,6 +40,7 @@ export default function Toolbar({
 }: ToolbarProps) {
   const hide = isTyping ? 'opacity-0 pointer-events-none' : 'opacity-100'
   const { profile, signOut } = useAuth()
+  const { isSuperAdmin } = useUserAccess()
   const [isPlus, setIsPlus] = useState(false)
 
   useEffect(() => {
@@ -161,7 +163,7 @@ export default function Toolbar({
                 <Link href="/settings" className={menuItemClass} onClick={() => setMoreOpen(false)}>
                   <SlidersIcon size={17} />{t('navSettings', locale)}
                 </Link>
-                {profile?.isSuperUser && (
+                {isSuperAdmin && (
                   <Link href="/admin/plus" className={menuItemClass} onClick={() => setMoreOpen(false)}>
                     <ShieldIcon size={17} />{locale === 'pt' ? 'Administrar Plus' : 'Manage Plus'}
                   </Link>

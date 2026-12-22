@@ -1,7 +1,8 @@
 const USERNAME_REGEX = /^[a-z0-9_]{3,20}$/
 
+// Generic names only. Handles of real accounts that must stay reserved (for example the
+// admin's) live in the reserved_usernames table, never here: see lib/server/reserved-usernames.ts.
 const RESERVED_USERNAMES = new Set([
-  'sharkcoder',
   'admin',
   'administrator',
   'root',

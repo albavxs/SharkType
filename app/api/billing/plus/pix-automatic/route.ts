@@ -7,7 +7,7 @@ import { sharedRateLimit } from '@/lib/server/rate-limit'
 import {
   createAsaasPixAutomaticAuthorization,
   isPixAutomaticEnabled,
-  resolveCheckoutPlan,
+  resolveCheckoutPlanForUser,
   upsertAsaasCustomer,
   type CheckoutPlan,
 } from '@/lib/server/asaas'
@@ -46,7 +46,7 @@ export async function POST(request: Request) {
   }
 
   const input = await readInput(request)
-  const resolved = input ? resolveCheckoutPlan({ requested: input.requested, userId: user.id, channel: 'pix_automatic' }) : null
+  const resolved = input ? await resolveCheckoutPlanForUser({ requested: input.requested, userId: user.id, channel: 'pix_automatic' }) : null
   if (!input || !resolved || ('error' in resolved && resolved.error === 'invalid')) {
     return NextResponse.json({ error: 'Informe um plano válido e um CPF/CNPJ válido.' }, { status: 400 })
   }

@@ -116,7 +116,7 @@ export default function SignupPage() {
               label: t('authUsername', locale),
               type: 'text',
               icon: <UserIcon size={16} className="shrink-0" />,
-              placeholder: 'sharkcoder',
+              placeholder: 'seu_usuario',
               autoComplete: 'username',
             },
             {

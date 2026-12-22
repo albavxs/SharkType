@@ -7,7 +7,7 @@ import { sharedRateLimit } from '@/lib/server/rate-limit'
 import {
   createAsaasRecurringCheckout,
   getAsaasConfig,
-  resolveCheckoutPlan,
+  resolveCheckoutPlanForUser,
 } from '@/lib/server/asaas'
 
 const CHECKOUT_REUSE_WINDOW_MS = 15 * 60_000
@@ -39,7 +39,7 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: 'Too many checkout attempts. Try again shortly.' }, { status: 429 })
   }
 
-  const resolved = resolveCheckoutPlan({ requested: await readRequestedPlan(request), userId: user.id })
+  const resolved = await resolveCheckoutPlanForUser({ requested: await readRequestedPlan(request), userId: user.id })
   if ('error' in resolved) {
     return resolved.error === 'salesPaused'
       ? NextResponse.json({ error: 'As assinaturas do Plus estão pausadas no momento.' }, { status: 403 })

@@ -3,6 +3,7 @@ import 'server-only'
 // Installed during prebuild by scripts/install-premium-package.mjs.
 // @ts-expect-error Private package is intentionally absent from the public lockfile.
 import * as privateBillingModule from '@albavxs/sharktype-premium/billing'
+import { hasAccountGrant } from './access-control'
 
 export type AsaasEnvironment = 'sandbox' | 'production'
 export type AsaasSubscriptionCycle = 'MONTHLY' | 'QUARTERLY' | 'SEMIANNUALLY' | 'YEARLY'
@@ -88,12 +89,13 @@ type PrivateBillingRuntime = {
   getWebhookToken: () => string
   isPixAutomaticEnabled: () => boolean
   isPlusSalesEnabled: () => boolean
+  PLUS_TEST_PLAN_KEY: string
   resolveCheckoutPlan: (input: {
     requested: unknown
-    userId: string | null | undefined
+    testPlanAllowed: boolean
     channel?: 'card' | 'pix_automatic'
-  }) => { plan: CheckoutPlan } | { error: 'invalid' | 'salesPaused' | 'unavailable' }
-  getPlusOffer: (userId: string | null | undefined) => PlusOffer
+  }) => CheckoutPlanResolution
+  getPlusOffer: (input: { testPlanAllowed: boolean }) => PlusOffer
 }
 
 // A plan a checkout may buy: one of the real plans, or the private test plan.
@@ -105,6 +107,8 @@ export interface CheckoutPlan {
   itemName: string
   itemDescription: string
 }
+
+export type CheckoutPlanResolution = { plan: CheckoutPlan } | { error: 'invalid' | 'salesPaused' | 'unavailable' }
 
 export interface PlusOffer {
   plans: PublicPlusPlan[]
@@ -127,11 +131,30 @@ export const upsertAsaasCustomer = billing.upsertAsaasCustomer
 export const createAsaasPixAutomaticAuthorization = billing.createAsaasPixAutomaticAuthorization
 export const getWebhookToken = billing.getWebhookToken
 
-// Sales pause, Pix Automático flag, test plan and who may buy it are private rules.
+// Sales pause, Pix Automático flag and the test plan are private rules. Who may buy the
+// test plan is not in any code: it is the plus_test_plan row in account_access_grants.
 export const isPixAutomaticEnabled = billing.isPixAutomaticEnabled
 export const isPlusSalesEnabled = billing.isPlusSalesEnabled
-export const resolveCheckoutPlan = billing.resolveCheckoutPlan
-export const getPlusOffer = billing.getPlusOffer
+
+export async function resolveCheckoutPlanForUser(input: {
+  requested: unknown
+  userId: string
+  channel?: 'card' | 'pix_automatic'
+}): Promise<CheckoutPlanResolution> {
+  const channel = input.channel ?? 'card'
+  const wantsTestPlan = input.requested === billing.PLUS_TEST_PLAN_KEY
+  const testPlanAllowed = wantsTestPlan && channel === 'card'
+    ? await hasAccountGrant(input.userId, 'plus_test_plan')
+    : false
+
+  if (wantsTestPlan && !testPlanAllowed) return { error: 'invalid' }
+  return billing.resolveCheckoutPlan({ requested: input.requested, testPlanAllowed, channel })
+}
+
+export async function getPlusOfferForUser(userId: string | null | undefined): Promise<PlusOffer> {
+  const testPlanAllowed = await hasAccountGrant(userId, 'plus_test_plan')
+  return billing.getPlusOffer({ testPlanAllowed })
+}
 
 export function getPlusPrice(): number {
   return getPlusPlan('monthly').amount

@@ -45,7 +45,9 @@ export function useUserAccess() {
 
   return {
     access,
-    isLoading: authLoading || isLoading,
+    // Signed in but access not fetched yet still counts as loading, so callers never act
+    // on a missing answer (for example redirecting an admin away before the fetch starts).
+    isLoading: authLoading || isLoading || (Boolean(user) && access === null && error === null),
     error,
     refresh: loadAccess,
     isPlus: access?.isPlus === true,

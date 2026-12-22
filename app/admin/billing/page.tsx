@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
-import { useAuth } from '@/hooks/useAuth'
+import { useUserAccess } from '@/hooks/useUserAccess'
 import { useLocale } from '@/hooks/useLocale'
 import { t } from '@/lib/i18n'
 
@@ -28,7 +28,7 @@ type BillingStatus = {
 
 export default function BillingAdminPage() {
   const router = useRouter()
-  const { profile, isLoading } = useAuth()
+  const { isSuperAdmin, isLoading } = useUserAccess()
   const { locale } = useLocale()
   const [status, setStatus] = useState<BillingStatus | null>(null)
   const [error, setError] = useState<string | null>(null)
@@ -50,12 +50,12 @@ export default function BillingAdminPage() {
 
   useEffect(() => {
     if (isLoading) return
-    if (!profile?.isSuperUser) {
+    if (!isSuperAdmin) {
       router.replace('/home')
       return
     }
     void loadStatus().catch((loadError) => setError(loadError instanceof Error ? loadError.message : 'Could not load billing status.'))
-  }, [isLoading, profile?.isSuperUser, router, locale])
+  }, [isLoading, isSuperAdmin, router, locale])
 
   async function startSandboxCheckout() {
     setPending(true)

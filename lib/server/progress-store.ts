@@ -47,7 +47,6 @@ function mapProfileRow(row: Database['public']['Tables']['profiles']['Row']): Au
     avatarUrl: row.avatar_url,
     provider: row.provider,
     emailVerified: row.email_verified,
-    isSuperUser: row.is_super_user,
     localImportedAt: row.local_imported_at,
     onboardingCompleted: row.onboarding_completed,
     introTourVersionSeen: row.intro_tour_version_seen,

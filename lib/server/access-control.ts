@@ -29,20 +29,49 @@ export const anonymousAccess: UserAccess = {
   isSuperAdmin: false,
 }
 
+export type AccountGrant = Database['public']['Tables']['account_access_grants']['Row']['access']
+
+function isMissingRelation(error: { code?: string } | null): boolean {
+  return error?.code === '42P01' || error?.code === 'PGRST205'
+}
+
+/**
+ * Special access (super admin, Plus test plan) is stored only in account_access_grants,
+ * which browsers cannot read or write. Nothing in the code base names who has it.
+ */
+export async function hasAccountGrant(userId: string | null | undefined, grant: AccountGrant): Promise<boolean> {
+  if (!userId) return false
+
+  const { data, error } = await createAdminClient()
+    .from('account_access_grants')
+    .select('access')
+    .eq('user_id', userId)
+    .eq('access', grant)
+    .maybeSingle()
+
+  if (error) {
+    if (isMissingRelation(error)) {
+      console.warn('[access-control] account_access_grants unavailable; denying special access.')
+      return false
+    }
+    throw error
+  }
+
+  return Boolean(data)
+}
+
 export async function getUserAccess(_supabase: DBClient, user: Pick<User, 'id'> | null): Promise<UserAccess> {
   if (!user) return anonymousAccess
 
   const db = createAdminClient()
   const sources: AccessSource[] = []
-  const { data: profile, error: profileError } = await db
-    .from('profiles')
-    .select('id, username, is_super_user')
-    .eq('id', user.id)
-    .maybeSingle()
+  const [{ data: profile, error: profileError }, isSuperAdmin] = await Promise.all([
+    db.from('profiles').select('id').eq('id', user.id).maybeSingle(),
+    hasAccountGrant(user.id, 'super_admin'),
+  ])
 
   if (profileError) throw profileError
 
-  const isSuperAdmin = Boolean(profile?.is_super_user)
   if (isSuperAdmin) {
     return {
       plan: 'plus',
@@ -64,7 +93,7 @@ export async function getUserAccess(_supabase: DBClient, user: Pick<User, 'id'> 
     .in('status', [...PLUS_GRANTING_STATUSES])
 
   if (entitlementError) {
-    if (entitlementError.code === '42P01' || entitlementError.code === 'PGRST205') {
+    if (isMissingRelation(entitlementError)) {
       console.warn('[access-control] entitlement schema unavailable; defaulting to free access.')
     } else {
       throw entitlementError
